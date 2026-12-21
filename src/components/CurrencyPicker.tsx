@@ -17,9 +17,11 @@ import {
   searchCurrencies,
 } from "../utils/currencySearch.ts";
 import type { KeyboardHandOff } from "../utils/focusAndOpenKeyboard.ts";
+import { prefersReducedMotion } from "../utils/reducedMotion.ts";
 import styles from "./CurrencyPicker.module.css";
 import { CheckIcon, CloseIcon, SearchIcon } from "./icons.tsx";
 
+const OPEN_ANIMATION_MS = 300;
 const CLOSE_ANIMATION_MS = 200;
 // How far a finger drags the results before the keyboard is put away.
 const DISMISS_KEYBOARD_DRAG_PX = 10;
@@ -44,6 +46,7 @@ export function CurrencyPicker({
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState<string[]>(selectedCodes);
   const [isClosing, setIsClosing] = useState(false);
+  const sheetRef = useRef<HTMLElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const dragStartYRef = useRef<number | null>(null);
   const titleId = useId();
@@ -68,6 +71,17 @@ export function CurrencyPicker({
     } else if (isSheet || globalThis.matchMedia?.("(pointer: fine)").matches) {
       input?.focus({ preventScroll: true });
     }
+    // Started only now, so the field takes focus where it will come to rest.
+    // iOS may scroll the whole page towards a field focused off screen.
+    if (isSheet && !prefersReducedMotion()) {
+      sheetRef.current?.animate?.(
+        [{ transform: "translateY(100%)" }, { transform: "translateY(0)" }],
+        {
+          duration: OPEN_ANIMATION_MS,
+          easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
+        },
+      );
+    }
   }, []);
 
   // As in iOS's own search screens, dragging the results puts the keyboard
@@ -91,10 +105,9 @@ export function CurrencyPicker({
   }
 
   function close(callback: () => void) {
-    const reduceMotion = globalThis.matchMedia?.(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    if (!isSheet || reduceMotion) return callback();
+    // The keyboard leaves along with the sheet, not after it.
+    inputRef.current?.blur();
+    if (!isSheet || prefersReducedMotion()) return callback();
     setIsClosing(true);
     setTimeout(callback, CLOSE_ANIMATION_MS);
   }
@@ -154,6 +167,7 @@ export function CurrencyPicker({
         <div className={styles.backdrop} onClick={cancel} />
       )}
       <section
+        ref={sheetRef}
         className={styles.sheet}
         {...(isSheet && { role: "dialog", "aria-modal": true })}
         aria-labelledby={titleId}

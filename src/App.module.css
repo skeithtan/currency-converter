@@ -1,7 +1,5 @@
-/* The app is sized from the page rather than by position: fixed. In home
-   screen apps on iOS 26, fixed elements stop about 60px above the bottom of
-   the screen, which left a band of page color behind the home indicator,
-   while the page itself still fills the screen. */
+/* Not position: fixed, which can stop short of the bottom of the screen on
+   iOS. See the height of html in base.css. */
 .viewport {
   position: relative;
   height: 100%;

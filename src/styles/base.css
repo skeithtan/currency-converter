@@ -13,8 +13,22 @@ body {
   overflow: hidden;
 }
 
+/* iOS can make an installed app's page shorter than the screen by the height
+   of the status bar, although it starts behind it, which leaves an empty band
+   at the bottom. 100%, dvh and fixed elements all come up short; only vh spans
+   the screen. The second value keeps the page from growing too tall where it
+   already fills the screen or starts below the status bar. The app must stay
+   in normal flow: a fixed element would be cut off at the short height. */
+@media (display-mode: standalone) {
+  html {
+    height: min(100vh, 100% + env(safe-area-inset-top, 0px));
+  }
+}
+
 body {
-  background: var(--page);
+  /* iOS also paints this beyond the edges of the page, so it matches the app
+     there rather than the page around it on larger screens. */
+  background: var(--bg);
   color: var(--text);
   font-family: var(--font);
   font-size: 16px;

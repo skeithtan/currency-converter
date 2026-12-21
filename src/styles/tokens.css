@@ -37,7 +37,8 @@
   /* White on this red is 5:1; the iOS system red is only 3.5:1. */
   --danger: #d32f2f;
   --on-danger: #ffffff;
-  /* A white card on a white app needs its edge and shadow to stand out. */
+  /* White in dark mode too. On the white app it needs its edge and shadow to
+     stand out. */
   --toast-bg: #ffffff;
   --toast-text: #121413;
   --toast-action: #0f7a50;
@@ -77,9 +78,6 @@
 
     --warning: #f0b45c;
     --warning-bg: #2a1d08;
-    --toast-bg: #e9ecea;
-    --toast-text: #121413;
-    --toast-action: #0f7a50;
     --toast-edge: transparent;
 
     --shadow-card: 0 0 0 1px #1d2320;

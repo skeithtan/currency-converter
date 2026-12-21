@@ -148,6 +148,9 @@ export function App() {
     // Opened inside the tap, so iOS lets the picker's search field have the
     // keyboard as soon as it appears.
     setPicking({ keyboardHandOff: openKeyboardNear(button, "text") });
+    // The keyboard would cover it, and Done would drop a currency brought back
+    // by its Undo while the picker is open. It can be ticked again here.
+    setToast(null);
   }
 
   function handlePickerDone(codes: string[]) {

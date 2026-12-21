@@ -1,7 +1,9 @@
 /** Let go this far from where it started, the toast is dismissed. */
 const DISMISS_DISTANCE_PX = 48;
-/** Flicked away at least this fast, it is dismissed from any distance. */
+/** Flicked away at least this fast, it is dismissed from a shorter distance. */
 const DISMISS_SPEED_PX_PER_MS = 0.4;
+/** Any shorter is a tap that slipped, perhaps on Undo, and not a flick. */
+const MIN_FLICK_DISTANCE_PX = 16;
 /** How far back the pointer's speed is measured when it lets go. */
 const VELOCITY_WINDOW_MS = 100;
 /** The toast fades as it is dragged, down to this opacity at most. */
@@ -30,7 +32,7 @@ export function shouldDismissToast(
 ): boolean {
   const distance = Math.hypot(dx, dy);
   if (distance >= DISMISS_DISTANCE_PX) return true;
-  if (distance === 0) return false;
+  if (distance < MIN_FLICK_DISTANCE_PX) return false;
   // Speed away from the toast's place, along the line it was dragged.
   const outwardSpeed = (velocity.x * dx + velocity.y * dy) / distance;
   return outwardSpeed >= DISMISS_SPEED_PX_PER_MS;

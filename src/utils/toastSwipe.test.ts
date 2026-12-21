@@ -25,7 +25,12 @@ test("a short, slow drag puts the toast back", () => {
 
 test("a quick flick away dismisses it from a short distance", () => {
   assert.equal(shouldDismissToast(20, 0, { x: 0.6, y: 0 }), true);
-  assert.equal(shouldDismissToast(0, -15, { x: 0, y: -0.5 }), true);
+  assert.equal(shouldDismissToast(0, -16, { x: 0, y: -0.5 }), true);
+});
+
+test("a tap that slips a little never dismisses the toast", () => {
+  assert.equal(shouldDismissToast(7, 0, { x: 3, y: 0 }), false);
+  assert.equal(shouldDismissToast(10, 11, { x: 1, y: 1 }), false);
 });
 
 test("a flick back towards its place keeps the toast", () => {

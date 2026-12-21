@@ -1,7 +1,14 @@
-import { type PointerEvent, useEffect, useRef, useState } from "react";
+import {
+  type PointerEvent as ReactPointerEvent,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
+import { prefersReducedMotion } from "../utils/reducedMotion.ts";
 import {
   dragOpacity,
   flingOffset,
+  type Point,
   type PointerSample,
   releaseVelocity,
   shouldDismissToast,
@@ -18,6 +25,8 @@ const FLING_EXTRA_PX = 160;
 const FLING_MS = 200;
 const SETTLE_MS = 240;
 const MAX_SAMPLES = 8;
+// A click that ends a swipe must not also press the button.
+const SUPPRESS_CLICK_MS = 250;
 
 export interface ToastData {
   message: string;
@@ -43,16 +52,22 @@ interface Gesture {
   pointerId: number;
   startX: number;
   startY: number;
+  /** Where the toast was when it was touched: still springing back, perhaps. */
+  origin: Point;
+  /** How far the toast is from its resting place. */
   dx: number;
   dy: number;
   dragging: boolean;
   samples: PointerSample[];
+  /** Stops following the pointer. */
+  listeners: AbortController;
 }
 
 function ToastCard({ toast, onDismiss }: ToastProps & { toast: ToastData }) {
   const cardRef = useRef<HTMLDivElement>(null);
   const gestureRef = useRef<Gesture | null>(null);
-  const suppressClickRef = useRef(false);
+  const settlingRef = useRef<Animation | null>(null);
+  const suppressClicksUntilRef = useRef(0);
   const mountedRef = useRef(true);
   // The toast stays while a finger is on it, and once it is flying away the
   // animation decides when it goes.
@@ -63,6 +78,7 @@ function ToastCard({ toast, onDismiss }: ToastProps & { toast: ToastData }) {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      gestureRef.current?.listeners.abort();
     };
   }, []);
 
@@ -75,77 +91,105 @@ function ToastCard({ toast, onDismiss }: ToastProps & { toast: ToastData }) {
     return () => clearTimeout(timer);
   }, [toast, onDismiss, isHeld, isLeaving]);
 
-  function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
-    if (isLeaving || gestureRef.current || !event.isPrimary) return;
+  function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (isLeaving || !event.isPrimary) return;
     if (event.pointerType === "mouse" && event.button !== 0) return;
-    suppressClickRef.current = false;
+    // Followed across the whole window, as a quick mouse flick is off the
+    // toast before it has moved far enough to count as a swipe.
+    gestureRef.current?.listeners.abort();
+    const listeners = new AbortController();
+    const { signal } = listeners;
+    window.addEventListener("pointermove", handlePointerMove, { signal });
+    window.addEventListener("pointerup", handlePointerUp, { signal });
+    window.addEventListener("pointercancel", handlePointerCancel, { signal });
+    const origin = catchCard();
     gestureRef.current = {
       pointerId: event.pointerId,
       startX: event.clientX,
       startY: event.clientY,
-      dx: 0,
-      dy: 0,
+      origin,
+      dx: origin.x,
+      dy: origin.y,
       dragging: false,
       samples: [{ x: event.clientX, y: event.clientY, t: event.timeStamp }],
+      listeners,
     };
     setIsHeld(true);
   }
 
-  function handlePointerMove(event: PointerEvent<HTMLDivElement>) {
+  function handlePointerMove(event: PointerEvent) {
     const gesture = gestureRef.current;
     const card = cardRef.current;
     if (!gesture || !card || gesture.pointerId !== event.pointerId) return;
-    const dx = event.clientX - gesture.startX;
-    const dy = event.clientY - gesture.startY;
+    const movedX = event.clientX - gesture.startX;
+    const movedY = event.clientY - gesture.startY;
     if (!gesture.dragging) {
-      if (Math.hypot(dx, dy) <= TAP_SLOP_PX) return;
+      if (Math.hypot(movedX, movedY) <= TAP_SLOP_PX) return;
       gesture.dragging = true;
-      // A drag that starts on the button must not also press it.
-      suppressClickRef.current = true;
       card.setPointerCapture(event.pointerId);
-      for (const animation of card.getAnimations?.() ?? []) {
-        if (!(animation instanceof CSSAnimation)) animation.cancel();
-      }
     }
-    gesture.dx = dx;
-    gesture.dy = dy;
+    gesture.dx = gesture.origin.x + movedX;
+    gesture.dy = gesture.origin.y + movedY;
     gesture.samples.push({
       x: event.clientX,
       y: event.clientY,
       t: event.timeStamp,
     });
     if (gesture.samples.length > MAX_SAMPLES) gesture.samples.shift();
-    card.style.translate = `${dx}px ${dy}px`;
-    card.style.opacity = String(dragOpacity(dx, dy));
+    placeCard(gesture.dx, gesture.dy);
   }
 
-  function handlePointerUp(event: PointerEvent<HTMLDivElement>) {
+  function handlePointerUp(event: PointerEvent) {
     const gesture = endGesture(event);
-    if (!gesture?.dragging) return;
+    if (!gesture) return;
+    if (gesture.dragging) {
+      suppressClicksUntilRef.current = event.timeStamp + SUPPRESS_CLICK_MS;
+    }
     const velocity = releaseVelocity(gesture.samples, event.timeStamp);
-    if (shouldDismissToast(gesture.dx, gesture.dy, velocity)) {
+    if (
+      gesture.dragging &&
+      shouldDismissToast(gesture.dx, gesture.dy, velocity)
+    ) {
       flyAway(gesture.dx, gesture.dy);
     } else {
       settle(gesture.dx, gesture.dy);
     }
   }
 
-  function handlePointerCancel(event: PointerEvent<HTMLDivElement>) {
+  function handlePointerCancel(event: PointerEvent) {
     const gesture = endGesture(event);
-    if (gesture?.dragging) settle(gesture.dx, gesture.dy);
+    if (gesture) settle(gesture.dx, gesture.dy);
   }
 
-  // A mouse that leaves before dragging never sends its pointerup here.
-  function handlePointerLeave(event: PointerEvent<HTMLDivElement>) {
-    if (!gestureRef.current?.dragging) endGesture(event);
-  }
-
-  function endGesture(event: PointerEvent<HTMLDivElement>) {
+  function endGesture(event: PointerEvent) {
     const gesture = gestureRef.current;
     if (!gesture || gesture.pointerId !== event.pointerId) return undefined;
+    gesture.listeners.abort();
     gestureRef.current = null;
     setIsHeld(false);
     return gesture;
+  }
+
+  function placeCard(dx: number, dy: number) {
+    const card = cardRef.current;
+    if (!card) return;
+    card.style.translate = `${dx}px ${dy}px`;
+    card.style.opacity = String(dragOpacity(dx, dy));
+  }
+
+  /** Stops the toast where it is, if it is still springing back. */
+  function catchCard(): Point {
+    const card = cardRef.current;
+    if (!card || settlingRef.current?.playState !== "running") {
+      return { x: 0, y: 0 };
+    }
+    // "none", "12px" or "12px 5px".
+    const [x = 0, y = 0] = getComputedStyle(card)
+      .translate.split(" ")
+      .map((length) => Number.parseFloat(length) || 0);
+    settlingRef.current.cancel();
+    placeCard(x, y);
+    return { x, y };
   }
 
   function flyAway(dx: number, dy: number) {
@@ -177,8 +221,9 @@ function ToastCard({ toast, onDismiss }: ToastProps & { toast: ToastData }) {
     const opacity = card.style.opacity;
     card.style.translate = "";
     card.style.opacity = "";
+    if (dx === 0 && dy === 0) return;
     if (!card.animate || prefersReducedMotion()) return;
-    card.animate(
+    settlingRef.current = card.animate(
       [
         { translate: `${dx}px ${dy}px`, opacity },
         { translate: "0px 0px", opacity: 1 },
@@ -192,13 +237,8 @@ function ToastCard({ toast, onDismiss }: ToastProps & { toast: ToastData }) {
       ref={cardRef}
       className={styles.toast}
       onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerCancel}
-      onPointerLeave={handlePointerLeave}
       onClickCapture={(event) => {
-        if (!suppressClickRef.current) return;
-        suppressClickRef.current = false;
+        if (event.timeStamp >= suppressClicksUntilRef.current) return;
         event.preventDefault();
         event.stopPropagation();
       }}
@@ -215,12 +255,6 @@ function ToastCard({ toast, onDismiss }: ToastProps & { toast: ToastData }) {
         </button>
       )}
     </div>
-  );
-}
-
-function prefersReducedMotion(): boolean {
-  return (
-    globalThis.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false
   );
 }
 

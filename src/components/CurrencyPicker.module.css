@@ -31,7 +31,6 @@
   background: var(--surface);
   border-radius: 14px 14px 0 0;
   box-shadow: var(--shadow-sheet);
-  animation: slide-up 0.3s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
 .closing .backdrop {
@@ -47,7 +46,6 @@
   background: var(--bg);
   border-radius: 0;
   box-shadow: none;
-  animation: none;
 }
 
 .header {
@@ -270,12 +268,6 @@
   padding: 48px 32px;
   color: var(--text-secondary);
   text-align: center;
-}
-
-@keyframes slide-up {
-  from {
-    transform: translateY(100%);
-  }
 }
 
 @keyframes slide-down {
