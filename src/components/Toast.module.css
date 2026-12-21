@@ -1,5 +1,5 @@
 .region {
-  position: fixed;
+  position: absolute;
   right: 0;
   bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
   left: 0;
@@ -12,20 +12,30 @@
 
 .toast {
   max-width: 420px;
+  min-height: 48px;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 4px 4px 4px 16px;
+  padding: 4px 6px 4px 20px;
   background: var(--toast-bg);
-  border-radius: 12px;
-  box-shadow: var(--shadow-lifted);
+  /* A pill on one line, softly rounded when the message wraps. */
+  border-radius: 24px;
+  box-shadow:
+    0 0 0 1px var(--toast-edge),
+    var(--shadow-toast);
   color: var(--toast-text);
   pointer-events: auto;
+  /* It can be swiped away in any direction, so the page must not pan or
+     select text under the finger. */
+  touch-action: none;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
   animation: pop-in 0.2s ease-out;
 }
 
 .message {
-  margin: 8px 12px 8px 0;
+  margin: 8px 14px 8px 0;
   font-size: 15px;
 }
 
@@ -33,11 +43,15 @@
   height: 40px;
   padding: 0 14px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 20px;
   background: transparent;
   color: var(--toast-action);
   font-size: 15px;
   font-weight: 600;
+}
+
+.action:active {
+  background: var(--toast-action-pressed);
 }
 
 @keyframes pop-in {

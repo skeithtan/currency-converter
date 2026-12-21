@@ -87,7 +87,7 @@ export function CurrencyList({
             type="button"
             className={styles.addButton}
             aria-label="Add or remove currencies"
-            onClick={onManageCurrencies}
+            onClick={(event) => onManageCurrencies(event.currentTarget)}
           >
             <PlusIcon size={22} />
           </button>
@@ -162,5 +162,6 @@ interface CurrencyListProps {
   onCommitValue(code: string, value: number): void;
   onReorder(rows: CurrencyRowData[]): void;
   onRemove(code: string): void;
-  onManageCurrencies(): void;
+  /** Called with the button that was pressed. */
+  onManageCurrencies(button: HTMLElement): void;
 }

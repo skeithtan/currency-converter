@@ -65,7 +65,8 @@
 
 .hint {
   margin: 0;
-  padding: 16px 24px 40px;
+  /* The list runs behind the home indicator; its end stays clear of it. */
+  padding: 16px 24px calc(40px + env(safe-area-inset-bottom, 0px));
   color: var(--text-secondary);
   font-size: 13px;
   text-align: center;

@@ -1,3 +1,6 @@
+/** Moves focus, and the open keyboard with it, to the input once it exists. */
+export type KeyboardHandOff = (input: HTMLInputElement | null) => void;
+
 /**
  * iOS only opens the on-screen keyboard for a focus() made during a user
  * gesture, but the field to type into often only renders after the tap. This
@@ -10,7 +13,7 @@
 export function openKeyboardNear(
   anchor: HTMLElement,
   inputMode: "decimal" | "text" = "decimal",
-): (input: HTMLInputElement | null) => void {
+): KeyboardHandOff {
   const standIn = document.createElement("input");
   const { top, left } = anchor.getBoundingClientRect();
   Object.assign(standIn.style, {

@@ -1,8 +1,9 @@
 import {
   type ChangeEvent,
   type KeyboardEvent,
-  useEffect,
+  type TouchEvent,
   useId,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -15,10 +16,13 @@ import {
   getPopularCurrencies,
   searchCurrencies,
 } from "../utils/currencySearch.ts";
+import type { KeyboardHandOff } from "../utils/focusAndOpenKeyboard.ts";
 import styles from "./CurrencyPicker.module.css";
 import { CheckIcon, CloseIcon, SearchIcon } from "./icons.tsx";
 
 const CLOSE_ANIMATION_MS = 200;
+// How far a finger drags the results before the keyboard is put away.
+const DISMISS_KEYBOARD_DRAG_PX = 10;
 
 interface Section {
   title?: string;
@@ -35,11 +39,13 @@ export function CurrencyPicker({
   selectedCodes,
   onDone,
   onCancel,
+  keyboardHandOff,
 }: CurrencyPickerProps) {
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState<string[]>(selectedCodes);
   const [isClosing, setIsClosing] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const dragStartYRef = useRef<number | null>(null);
   const titleId = useId();
   const isSheet = variant === "sheet";
 
@@ -51,12 +57,38 @@ export function CurrencyPicker({
     [query, initialCodes],
   );
 
-  useEffect(() => {
-    // Only where no on-screen keyboard would cover the suggestions.
-    if (globalThis.matchMedia?.("(pointer: fine)").matches) {
-      inputRef.current?.focus({ preventScroll: true });
+  // Opened from the list, the sheet is there to search, so the field takes
+  // focus at once, along with the keyboard the tap opened. The first-run page
+  // only does so where no on-screen keyboard would cover the suggestions.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once, when the picker opens
+  useLayoutEffect(() => {
+    const input = inputRef.current;
+    if (keyboardHandOff) {
+      keyboardHandOff(input);
+    } else if (isSheet || globalThis.matchMedia?.("(pointer: fine)").matches) {
+      input?.focus({ preventScroll: true });
     }
   }, []);
+
+  // As in iOS's own search screens, dragging the results puts the keyboard
+  // away so the whole list can be reached. The jitter of a tap does not.
+  function handleResultsTouchStart(event: TouchEvent<HTMLDivElement>) {
+    dragStartYRef.current = event.touches[0]?.clientY ?? null;
+  }
+
+  function handleResultsTouchMove(event: TouchEvent<HTMLDivElement>) {
+    const startY = dragStartYRef.current;
+    const y = event.touches[0]?.clientY;
+    const input = inputRef.current;
+    if (startY == null || y === undefined || !input) return;
+    if (
+      Math.abs(y - startY) > DISMISS_KEYBOARD_DRAG_PX &&
+      document.activeElement === input
+    ) {
+      dragStartYRef.current = null;
+      input.blur();
+    }
+  }
 
   function close(callback: () => void) {
     const reduceMotion = globalThis.matchMedia?.(
@@ -194,7 +226,11 @@ export function CurrencyPicker({
           </label>
         </header>
 
-        <div className={styles.results}>
+        <div
+          className={styles.results}
+          onTouchStart={handleResultsTouchStart}
+          onTouchMove={handleResultsTouchMove}
+        >
           {sections.map((section) => (
             <div key={section.title ?? "results"}>
               {section.title && (
@@ -301,4 +337,6 @@ interface CurrencyPickerProps {
   selectedCodes: string[];
   onDone(codes: string[]): void;
   onCancel?(): void;
+  /** Hands the keyboard that opening the picker opened to the search field. */
+  keyboardHandOff?: KeyboardHandOff;
 }

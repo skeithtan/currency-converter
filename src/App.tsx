@@ -7,6 +7,10 @@ import { Toast, type ToastData } from "./components/Toast.tsx";
 import { useRates } from "./hooks/useRates.ts";
 import type { CurrencyRowData } from "./types/CurrencyRowData.ts";
 import { getCurrency } from "./utils/currencySearch.ts";
+import {
+  type KeyboardHandOff,
+  openKeyboardNear,
+} from "./utils/focusAndOpenKeyboard.ts";
 import { convert, isStale, type LoadedRates } from "./utils/rates.ts";
 
 const LOCALSTORAGE_KEY = "currencyRows";
@@ -26,7 +30,11 @@ export function App() {
     const stored = readString(ANCHOR_KEY);
     return stored && CURRENCY_CODE_PATTERN.test(stored) ? stored : null;
   });
-  const [isPicking, setIsPicking] = useState(false);
+  // Open while the picker sheet is up, holding the keyboard opened for it.
+  const [picking, setPicking] = useState<{
+    keyboardHandOff?: KeyboardHandOff;
+  } | null>(null);
+  const isPicking = picking !== null;
   const [convertingCode, setConvertingCode] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastData | null>(null);
   const [dismissedStaleFetchedAt, setDismissedStaleFetchedAt] = useState<
@@ -136,8 +144,14 @@ export function App() {
     });
   }
 
+  function handleManageCurrencies(button: HTMLElement) {
+    // Opened inside the tap, so iOS lets the picker's search field have the
+    // keyboard as soon as it appears.
+    setPicking({ keyboardHandOff: openKeyboardNear(button, "text") });
+  }
+
   function handlePickerDone(codes: string[]) {
-    setIsPicking(false);
+    setPicking(null);
     const existing = new Map(currencyRows.map((row) => [row.code, row]));
     const isFirstRun = currencyRows.length === 0;
     const nextRows = codes.map(
@@ -171,7 +185,7 @@ export function App() {
               onCommitValue={handleCommitValue}
               onReorder={setCurrencyRows}
               onRemove={handleRemove}
-              onManageCurrencies={() => setIsPicking(true)}
+              onManageCurrencies={handleManageCurrencies}
             />
             {rates != null && showStaleNotice && (
               <StaleRatesNotice
@@ -188,12 +202,13 @@ export function App() {
             onDone={handlePickerDone}
           />
         )}
-        {hasCurrencies && isPicking && (
+        {hasCurrencies && picking && (
           <CurrencyPicker
             variant="sheet"
             selectedCodes={currencyRows.map((row) => row.code)}
             onDone={handlePickerDone}
-            onCancel={() => setIsPicking(false)}
+            onCancel={() => setPicking(null)}
+            keyboardHandOff={picking.keyboardHandOff}
           />
         )}
       </main>
