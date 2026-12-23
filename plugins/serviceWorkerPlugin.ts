@@ -4,6 +4,8 @@ import { join, relative, sep } from "node:path";
 import type { Plugin, ResolvedConfig } from "vite";
 
 const SERVICE_WORKER_FILE = "sw.js";
+/** Only shown by the browser's install dialog, so not worth keeping offline. */
+const INSTALL_SCREENSHOTS = "screenshots/";
 
 /**
  * Generates `sw.js` after the build has been written to disk.
@@ -26,7 +28,11 @@ export function serviceWorkerPlugin(templatePath: string): Plugin {
       const outDir = config.build.outDir;
       const files = listFiles(outDir)
         .map((file) => relative(outDir, file).split(sep).join("/"))
-        .filter((file) => file !== SERVICE_WORKER_FILE)
+        .filter(
+          (file) =>
+            file !== SERVICE_WORKER_FILE &&
+            !file.startsWith(INSTALL_SCREENSHOTS),
+        )
         .sort();
 
       const hash = createHash("sha256");

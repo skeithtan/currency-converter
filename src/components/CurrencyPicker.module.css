@@ -190,7 +190,7 @@
   outline-offset: -3px;
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .option:hover {
     background: var(--hover);
   }

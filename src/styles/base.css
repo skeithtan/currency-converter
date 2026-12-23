@@ -11,6 +11,9 @@ body {
   /* The app scrolls inside its own list, which keeps the header in place when
      the iOS keyboard opens. */
   overflow: hidden;
+  /* Nor does pulling down on the header or a short list reload the app, as
+     Android does even when it is installed. */
+  overscroll-behavior: none;
 }
 
 /* iOS can make an installed app's page shorter than the screen by the height

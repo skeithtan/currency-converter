@@ -52,7 +52,7 @@
   border-radius: 50%;
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .button:hover:not(:disabled, .primary, .accentGlass) {
     background: var(--hover);
   }

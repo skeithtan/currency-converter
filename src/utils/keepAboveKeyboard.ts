@@ -1,4 +1,5 @@
 import { prefersReducedMotion } from "./motion.ts";
+import { isKeyboardOpen } from "./onKeyboardDismissed.ts";
 
 /** Marks the element that scrolls the currency list. */
 export const SCROLL_CONTAINER_ATTRIBUTE = "data-scroll-container";
@@ -8,9 +9,6 @@ const MARGIN_PX = 16;
 // keyboards cover roughly the bottom half of the screen, so rows there are
 // moved up straight away and the position is corrected once it has opened.
 const ASSUMED_KEYBOARD_FRACTION = 0.5;
-// The visual viewport also shrinks slightly for browser chrome; only a
-// substantial reduction means the keyboard is open.
-const KEYBOARD_OPEN_FRACTION = 0.85;
 // Long enough for a smooth scroll to finish.
 const SETTLE_MS = 500;
 
@@ -66,10 +64,7 @@ export function keepAboveKeyboard(
     }
   }
 
-  const keyboardIsOpen =
-    viewport != null &&
-    viewport.height < globalThis.innerHeight * KEYBOARD_OPEN_FRACTION;
-  if (keyboardIsOpen) {
+  if (isKeyboardOpen()) {
     reveal(visibleBottom());
   } else if (globalThis.matchMedia?.("(pointer: coarse)").matches) {
     reveal(globalThis.innerHeight * (1 - ASSUMED_KEYBOARD_FRACTION));

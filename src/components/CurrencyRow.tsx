@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useCloseRequest } from "../hooks/useCloseRequest.ts";
 import {
   ROW_ITEM_ATTRIBUTE,
   type RowGestureState,
@@ -34,6 +35,7 @@ import type { AmountFormatter } from "../utils/currencyFormat.ts";
 import { openKeyboardNear } from "../utils/focusAndOpenKeyboard.ts";
 import type { Ground } from "../utils/grounds.ts";
 import { keepAboveKeyboard } from "../utils/keepAboveKeyboard.ts";
+import { onKeyboardDismissed } from "../utils/onKeyboardDismissed.ts";
 import { Amount } from "./Amount.tsx";
 import styles from "./CurrencyRow.module.css";
 import { GLIDING_ITEM_ATTRIBUTE } from "./GlidingList.tsx";
@@ -126,10 +128,18 @@ export function CurrencyRow({
     const stopKeepingAboveKeyboard = rowRef.current
       ? keepAboveKeyboard(rowRef.current, chipsRef.current?.offsetHeight)
       : undefined;
+    // Putting the keyboard away ends the edit, as it does on iOS.
+    const stopWatchingKeyboard = onKeyboardDismissed(() => input?.blur());
     // A commit still pending here (the user tapped another row) must run, so
     // the timer is left alone.
-    return () => stopKeepingAboveKeyboard?.();
+    return () => {
+      stopWatchingKeyboard();
+      stopKeepingAboveKeyboard?.();
+    };
   }, [isEditing]);
+
+  // Back without an on-screen keyboard to put away first.
+  useCloseRequest(isEditing, commit);
 
   // Restore the caret after the draft is regrouped.
   useLayoutEffect(() => {

@@ -1,6 +1,10 @@
 {
+  "id": "/currency-converter/",
   "name": "Vert — Currency Converter",
   "short_name": "Vert",
+  "description": "Compare amounts in several currencies at once, online or offline.",
+  "lang": "en",
+  "categories": ["finance", "travel", "utilities"],
   "start_url": ".",
   "scope": ".",
   "display": "standalone",
@@ -27,6 +31,22 @@
       "type": "image/png",
       "sizes": "512x512",
       "purpose": "maskable"
+    }
+  ],
+  "screenshots": [
+    {
+      "src": "screenshots/list.png",
+      "type": "image/png",
+      "sizes": "1080x2338",
+      "form_factor": "narrow",
+      "label": "Your currencies, side by side"
+    },
+    {
+      "src": "screenshots/picker.png",
+      "type": "image/png",
+      "sizes": "1080x2338",
+      "form_factor": "narrow",
+      "label": "Search by currency or country"
     }
   ]
 }

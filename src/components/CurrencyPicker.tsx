@@ -9,6 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { useCloseRequest } from "../hooks/useCloseRequest.ts";
 import type { SearchSuggestionData } from "../types/SearchSuggestionData.ts";
 import {
   getAllSuggestions,
@@ -26,6 +27,7 @@ import {
   fadeDuration,
   prefersReducedMotion,
 } from "../utils/motion.ts";
+import { applySheetThemeColor } from "../utils/sheetThemeColor.ts";
 import buttons from "./buttons.module.css";
 import styles from "./CurrencyPicker.module.css";
 import { CheckIcon, CloseIcon, SearchIcon } from "./icons.tsx";
@@ -100,6 +102,14 @@ export function CurrencyPicker({
       });
     }
   }, []);
+
+  // Until it starts to fold, when the page shows at the top again.
+  useLayoutEffect(() => {
+    if (!isSheet || isClosing || !sheetRef.current) return;
+    return applySheetThemeColor(sheetRef.current);
+  }, [isSheet, isClosing]);
+
+  useCloseRequest(isSheet && !isClosing, cancel);
 
   const mountedRef = useRef(true);
   useEffect(() => {

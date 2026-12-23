@@ -16,13 +16,17 @@
     <!-- "default" lets iOS draw dark status bar text over the pale header in
          light mode and light text in dark mode. -->
     <meta content="default" name="apple-mobile-web-app-status-bar-style" />
+    <!-- data-sheet is the color while a sheet covers the page: --bg-elevated
+         (see src/utils/sheetThemeColor.ts). -->
     <meta
       content="#f2f4ef"
+      data-sheet="#ffffff"
       media="(prefers-color-scheme: light)"
       name="theme-color"
     />
     <meta
       content="#0f1010"
+      data-sheet="#1c1e1c"
       media="(prefers-color-scheme: dark)"
       name="theme-color"
     />

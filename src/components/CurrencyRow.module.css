@@ -345,7 +345,7 @@
   transition: background var(--dur-fast) var(--ease-standard);
 }
 
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .press:hover {
     background: var(--hover);
   }
