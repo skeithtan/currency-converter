@@ -29,10 +29,10 @@ body {
   /* iOS also paints this beyond the edges of the page, so it matches the app
      there rather than the page around it on larger screens. */
   background: var(--bg);
-  color: var(--text);
+  color: var(--fg);
   font-family: var(--font);
   font-size: 16px;
-  line-height: 1.4;
+  line-height: 1.45;
   -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
   -webkit-tap-highlight-color: transparent;
@@ -59,8 +59,8 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
 
 .visually-hidden {

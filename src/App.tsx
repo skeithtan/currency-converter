@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import styles from "./App.module.css";
 import { CurrencyList } from "./components/CurrencyList.tsx";
 import { CurrencyPicker } from "./components/CurrencyPicker.tsx";
@@ -11,6 +12,7 @@ import {
   type KeyboardHandOff,
   openKeyboardNear,
 } from "./utils/focusAndOpenKeyboard.ts";
+import { isGround, withGrounds } from "./utils/grounds.ts";
 import { convert, isStale, type LoadedRates } from "./utils/rates.ts";
 
 const LOCALSTORAGE_KEY = "currencyRows";
@@ -23,15 +25,17 @@ const FIRST_AMOUNT = "100";
 
 export function App() {
   const [currencyRows, setCurrencyRows] = useState<CurrencyRowData[]>(() =>
-    sanitizeCurrencyRows(readJson(LOCALSTORAGE_KEY)),
+    withGrounds(sanitizeCurrencyRows(readJson(LOCALSTORAGE_KEY))),
   );
   // The row the user last typed into; the others are converted from it.
   const [anchorCode, setAnchorCode] = useState<string | null>(() => {
     const stored = readString(ANCHOR_KEY);
     return stored && CURRENCY_CODE_PATTERN.test(stored) ? stored : null;
   });
-  // Open while the picker sheet is up, holding the keyboard opened for it.
+  // Open while the picker sheet is up, holding the button it grows out of and
+  // the keyboard opened for it.
   const [picking, setPicking] = useState<{
+    opener: HTMLElement;
     keyboardHandOff?: KeyboardHandOff;
   } | null>(null);
   const isPicking = picking !== null;
@@ -40,6 +44,10 @@ export function App() {
   const [dismissedStaleFetchedAt, setDismissedStaleFetchedAt] = useState<
     string | null
   >(null);
+
+  // What is there when the app starts does not animate in; what follows does.
+  const [hasStarted, setHasStarted] = useState(false);
+  useEffect(() => setHasStarted(true), []);
 
   const { rates, now, getRates } = useRates();
   const effectiveAnchor = currencyRows.some((row) => row.code === anchorCode)
@@ -90,7 +98,7 @@ export function App() {
       const loaded = await getRates();
       setCurrencyRows((rows) => reconvertFromAnchor(rows, code, loaded));
     } catch {
-      setToast({ message: NO_RATES_MESSAGE });
+      setToast({ kind: "error", message: NO_RATES_MESSAGE });
     } finally {
       setConvertingCode(null);
     }
@@ -113,33 +121,31 @@ export function App() {
     if (!removed) return;
     setCurrencyRows((rows) => rows.filter((row) => row.code !== code));
     setToast({
+      kind: "removed",
       message: `Removed ${getCurrency(code)?.name ?? code}`,
-      action: {
-        label: "Undo",
-        onAction: () => {
-          setToast(null);
-          setCurrencyRows((rows) => {
-            if (rows.some((row) => row.code === code)) return rows;
-            const restored = [
-              ...rows.slice(0, index),
-              removed,
-              ...rows.slice(index),
-            ];
-            // The row last typed into comes back exactly as typed. Any other
-            // row is brought in line with the amounts shown now, leaving
-            // every other row untouched.
-            const latestRates = ratesRef.current;
-            if (anchorCodeRef.current === code || !latestRates) {
-              return restored;
-            }
-            return convertRowFromAnchor(
-              restored,
-              code,
-              anchorRef.current,
-              latestRates,
-            );
-          });
-        },
+      onUndo: () => {
+        setToast(null);
+        setCurrencyRows((rows) => {
+          if (rows.some((row) => row.code === code)) return rows;
+          const restored = [
+            ...rows.slice(0, index),
+            removed,
+            ...rows.slice(index),
+          ];
+          // The row last typed into comes back exactly as typed. Any other
+          // row is brought in line with the amounts shown now, leaving
+          // every other row untouched.
+          const latestRates = ratesRef.current;
+          if (anchorCodeRef.current === code || !latestRates) {
+            return restored;
+          }
+          return convertRowFromAnchor(
+            restored,
+            code,
+            anchorRef.current,
+            latestRates,
+          );
+        });
       },
     });
   }
@@ -147,20 +153,33 @@ export function App() {
   function handleManageCurrencies(button: HTMLElement) {
     // Opened inside the tap, so iOS lets the picker's search field have the
     // keyboard as soon as it appears.
-    setPicking({ keyboardHandOff: openKeyboardNear(button, "text") });
+    setPicking({
+      opener: button,
+      keyboardHandOff: openKeyboardNear(button, "text"),
+    });
     // The keyboard would cover it, and Done would drop a currency brought back
     // by its Undo while the picker is open. It can be ticked again here.
     setToast(null);
   }
 
+  function closePicker() {
+    const opener = picking?.opener;
+    // At once, as focus can only go back to what opened it when the list is no
+    // longer inert.
+    flushSync(() => setPicking(null));
+    opener?.focus({ preventScroll: true });
+  }
+
   function handlePickerDone(codes: string[]) {
-    setPicking(null);
+    closePicker();
     const existing = new Map(currencyRows.map((row) => [row.code, row]));
     const isFirstRun = currencyRows.length === 0;
-    const nextRows = codes.map(
-      (code, index): CurrencyRowData =>
-        existing.get(code) ??
-        newRow(code, isFirstRun && index === 0 ? FIRST_AMOUNT : undefined),
+    const nextRows = withGrounds(
+      codes.map(
+        (code, index): CurrencyRowData =>
+          existing.get(code) ??
+          newRow(code, isFirstRun && index === 0 ? FIRST_AMOUNT : undefined),
+      ),
     );
     setCurrencyRows(nextRows);
 
@@ -181,6 +200,7 @@ export function App() {
         {hasCurrencies ? (
           <div className={styles.content} inert={isPicking}>
             <CurrencyList
+              arriving={hasStarted}
               currencyRows={currencyRows}
               anchorCode={effectiveAnchor}
               rates={rates}
@@ -190,17 +210,11 @@ export function App() {
               onRemove={handleRemove}
               onManageCurrencies={handleManageCurrencies}
             />
-            {rates != null && showStaleNotice && (
-              <StaleRatesNotice
-                fetchedAt={rates.fetchedAt}
-                now={now}
-                onDismiss={() => setDismissedStaleFetchedAt(rates.fetchedAt)}
-              />
-            )}
           </div>
         ) : (
           <CurrencyPicker
             variant="page"
+            arriving={hasStarted}
             selectedCodes={[]}
             onDone={handlePickerDone}
           />
@@ -210,12 +224,23 @@ export function App() {
             variant="sheet"
             selectedCodes={currencyRows.map((row) => row.code)}
             onDone={handlePickerDone}
-            onCancel={() => setPicking(null)}
+            onCancel={closePicker}
+            opener={picking.opener}
             keyboardHandOff={picking.keyboardHandOff}
           />
         )}
+        <div className={styles.notices} inert={isPicking}>
+          <Toast toast={toast} onDismiss={dismissToast} />
+          {rates != null && (
+            <StaleRatesNotice
+              show={showStaleNotice && hasCurrencies}
+              fetchedAt={rates.fetchedAt}
+              now={now}
+              onDismiss={() => setDismissedStaleFetchedAt(rates.fetchedAt)}
+            />
+          )}
+        </div>
       </main>
-      <Toast toast={toast} onDismiss={dismissToast} />
     </div>
   );
 }
@@ -268,6 +293,7 @@ function sanitizeCurrencyRows(value: unknown): CurrencyRowData[] {
     if (typeof storedRow.emoji === "string") row.emoji = storedRow.emoji;
     if (typeof storedRow.symbol === "string") row.symbol = storedRow.symbol;
     if (typeof storedRow.value === "string") row.value = storedRow.value;
+    if (isGround(storedRow.ground)) row.ground = storedRow.ground;
     return [row];
   });
 }

@@ -1,0 +1,50 @@
+/* The digits are laid out from the right, where amounts line up. A changed
+   amount turns green at once and then slowly back: the words alone, with
+   nothing drawn behind them. */
+.amount {
+  display: inline-flex;
+  max-width: 100%;
+  line-height: 1.25;
+  white-space: pre;
+  transition: color calc(var(--dur-slow) * 2) var(--ease-standard);
+}
+
+.amount[data-changed] {
+  color: var(--changed);
+  transition: color 80ms var(--amount-delay, 0ms);
+}
+
+.whole {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.digits {
+  position: relative;
+  display: flex;
+}
+
+.digit {
+  height: 1.25em;
+  overflow: clip;
+}
+
+/* All ten digits in a column, moved to the one that shows. */
+.strip {
+  display: block;
+  translate: 0 calc(var(--digit) * -1.25em);
+  transition: translate var(--dur-roll) var(--ease-out) var(--amount-delay, 0ms);
+}
+
+/* Digits the amount no longer has, fading where they stood. */
+.gone {
+  position: absolute;
+  right: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .strip {
+    transition: none;
+  }
+}

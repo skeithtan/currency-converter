@@ -2,6 +2,7 @@ import {
   type ChangeEvent,
   type KeyboardEvent,
   type TouchEvent,
+  useEffect,
   useId,
   useLayoutEffect,
   useMemo,
@@ -17,12 +18,18 @@ import {
   searchCurrencies,
 } from "../utils/currencySearch.ts";
 import type { KeyboardHandOff } from "../utils/focusAndOpenKeyboard.ts";
-import { prefersReducedMotion } from "../utils/reducedMotion.ts";
+import { growFrom } from "../utils/growFrom.ts";
+import {
+  DUR_BASE_MS,
+  EASE_OUT,
+  EASE_STANDARD,
+  fadeDuration,
+  prefersReducedMotion,
+} from "../utils/motion.ts";
+import buttons from "./buttons.module.css";
 import styles from "./CurrencyPicker.module.css";
 import { CheckIcon, CloseIcon, SearchIcon } from "./icons.tsx";
 
-const OPEN_ANIMATION_MS = 300;
-const CLOSE_ANIMATION_MS = 200;
 // How far a finger drags the results before the keyboard is put away.
 const DISMISS_KEYBOARD_DRAG_PX = 10;
 
@@ -33,20 +40,27 @@ interface Section {
 
 /**
  * Chooses which currencies to show: check to add, uncheck to remove. As a
- * sheet over the list it edits the current selection; as a page it is the
- * first thing a new user sees.
+ * sheet it edits the current selection, growing out of the button that opened
+ * it and folding back into it; as a page it is the first thing a new user sees.
  */
 export function CurrencyPicker({
   variant,
   selectedCodes,
   onDone,
   onCancel,
+  opener,
   keyboardHandOff,
+  arriving,
 }: CurrencyPickerProps) {
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState<string[]>(selectedCodes);
   const [isClosing, setIsClosing] = useState(false);
+  // The header is part of the sheet until something is under it.
+  const [isScrolled, setIsScrolled] = useState(false);
   const sheetRef = useRef<HTMLElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const growthRef = useRef<ReturnType<typeof growFrom> | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const dragStartYRef = useRef<number | null>(null);
   const titleId = useId();
@@ -71,17 +85,28 @@ export function CurrencyPicker({
     } else if (isSheet || globalThis.matchMedia?.("(pointer: fine)").matches) {
       input?.focus({ preventScroll: true });
     }
-    // Started only now, so the field takes focus where it will come to rest.
-    // iOS may scroll the whole page towards a field focused off screen.
-    if (isSheet && !prefersReducedMotion()) {
-      sheetRef.current?.animate?.(
-        [{ transform: "translateY(100%)" }, { transform: "translateY(0)" }],
-        {
-          duration: OPEN_ANIMATION_MS,
-          easing: "cubic-bezier(0.2, 0.8, 0.2, 1)",
-        },
+    const sheet = sheetRef.current;
+    const contents = [headerRef.current, resultsRef.current];
+    if (isSheet && opener && sheet) {
+      growthRef.current = growFrom(
+        opener,
+        sheet,
+        contents.filter((element) => element !== null),
       );
+    } else if (arriving) {
+      sheet?.animate?.(pageFrames(), {
+        duration: fadeDuration(DUR_BASE_MS),
+        easing: EASE_OUT,
+      });
     }
+  }, []);
+
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
 
   // As in iOS's own search screens, dragging the results puts the keyboard
@@ -104,22 +129,33 @@ export function CurrencyPicker({
     }
   }
 
-  function close(callback: () => void) {
+  /** Leaves the way it came, and only then hands over. */
+  async function close(callback: () => void) {
     // The keyboard leaves along with the sheet, not after it.
     inputRef.current?.blur();
-    if (!isSheet || prefersReducedMotion()) return callback();
     setIsClosing(true);
-    setTimeout(callback, CLOSE_ANIMATION_MS);
+    if (growthRef.current) {
+      await growthRef.current.fold();
+    } else {
+      await sheetRef.current
+        ?.animate?.(pageFrames().reverse(), {
+          duration: fadeDuration(DUR_BASE_MS),
+          easing: EASE_STANDARD,
+          fill: "forwards",
+        })
+        .finished.catch(() => {});
+    }
+    if (mountedRef.current) callback();
   }
 
   function finish() {
     if (selection.length === 0 || isClosing) return;
-    close(() => onDone(orderedSelection(initialCodes, selection)));
+    void close(() => onDone(orderedSelection(initialCodes, selection)));
   }
 
   function cancel() {
     if (!onCancel || isClosing) return;
-    close(onCancel);
+    void close(onCancel);
   }
 
   function toggle(code: string) {
@@ -151,21 +187,8 @@ export function CurrencyPicker({
     }
   }
 
-  const className = [
-    isSheet ? styles.overlay : styles.page,
-    isClosing && styles.closing,
-  ]
-    .filter(Boolean)
-    .join(" ");
-
   return (
-    <div className={className}>
-      {isSheet && (
-        // Tapping outside the sheet is a quick way out, not the only one.
-        // biome-ignore lint/a11y/noStaticElementInteractions: Cancel and Escape are the accessible equivalents
-        // biome-ignore lint/a11y/useKeyWithClickEvents: Cancel and Escape are the accessible equivalents
-        <div className={styles.backdrop} onClick={cancel} />
-      )}
+    <div className={isSheet ? styles.overlay : styles.page} inert={isClosing}>
       <section
         ref={sheetRef}
         className={styles.sheet}
@@ -173,39 +196,29 @@ export function CurrencyPicker({
         aria-labelledby={titleId}
         onKeyDown={handleKeyDown}
       >
-        <header className={styles.header}>
+        <header
+          ref={headerRef}
+          className={`glass-bar ${styles.header}`}
+          data-scrolled={isScrolled || undefined}
+        >
           <div className={styles.bar}>
-            <div>
-              {onCancel && (
-                <button
-                  type="button"
-                  className={styles.textButton}
-                  onClick={cancel}
-                >
-                  Cancel
-                </button>
-              )}
-            </div>
             <h2 id={titleId} className={styles.title}>
               {isSheet ? "Currencies" : "Choose currencies"}
             </h2>
-            <div className={styles.barEnd}>
-              <button
-                type="button"
-                className={`${styles.textButton} ${styles.done}`}
-                disabled={selection.length === 0}
-                onClick={finish}
-              >
-                Done
+            {onCancel && (
+              <button type="button" className={buttons.button} onClick={cancel}>
+                Cancel
               </button>
-            </div>
+            )}
+            <button
+              type="button"
+              className={`${buttons.button} ${buttons.primary} ${styles.done}`}
+              disabled={selection.length === 0}
+              onClick={finish}
+            >
+              Done
+            </button>
           </div>
-          {!isSheet && (
-            <p className={styles.intro}>
-              Pick the currencies you want to compare. You can change them any
-              time.
-            </p>
-          )}
           <label className={styles.search}>
             <SearchIcon size={18} />
             <span className="visually-hidden">Search currency or country</span>
@@ -241,10 +254,18 @@ export function CurrencyPicker({
         </header>
 
         <div
+          ref={resultsRef}
           className={styles.results}
           onTouchStart={handleResultsTouchStart}
           onTouchMove={handleResultsTouchMove}
+          onScroll={(event) => setIsScrolled(event.currentTarget.scrollTop > 0)}
         >
+          {!isSheet && (
+            <p className={styles.intro}>
+              Pick the currencies you want to compare. You can change them any
+              time.
+            </p>
+          )}
           {sections.map((section) => (
             <div key={section.title ?? "results"}>
               {section.title && (
@@ -302,10 +323,20 @@ function Option({
         <span className={styles.detail}>{detail}</span>
       </span>
       <span className={styles.check} aria-hidden="true">
-        {selected && <CheckIcon size={16} />}
+        <CheckIcon size={16} />
       </span>
     </button>
   );
+}
+
+/** The first-run page's way in; played backwards, its way out. */
+function pageFrames(): Keyframe[] {
+  return prefersReducedMotion()
+    ? [{ opacity: 0 }, { opacity: 1 }]
+    : [
+        { opacity: 0, translate: "0 14px", scale: 0.985 },
+        { opacity: 1, translate: "0 0", scale: 1 },
+      ];
 }
 
 function buildSections(query: string, initialCodes: string[]): Section[] {
@@ -351,6 +382,10 @@ interface CurrencyPickerProps {
   selectedCodes: string[];
   onDone(codes: string[]): void;
   onCancel?(): void;
+  /** The button a sheet grows out of. */
+  opener?: HTMLElement;
   /** Hands the keyboard that opening the picker opened to the search field. */
   keyboardHandOff?: KeyboardHandOff;
+  /** Coming on screen after another view, rather than with the app. */
+  arriving?: boolean;
 }

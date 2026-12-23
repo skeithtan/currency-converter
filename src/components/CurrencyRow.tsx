@@ -14,6 +14,13 @@ import {
   type RowGestureState,
 } from "../hooks/useRowGestures.ts";
 import {
+  DUR_BASE_MS,
+  EASE_LEAVE,
+  EASE_STANDARD,
+  fadeDuration,
+  prefersReducedMotion,
+} from "../utils/motion.ts";
+import {
   draftToNumber,
   formatDraft,
   getNumberSymbols,
@@ -22,16 +29,22 @@ import {
   shiftDecimal,
   significantBefore,
 } from "../utils/amountInput.ts";
+import { needsOwnLine, widthInEms } from "../utils/amountCells.ts";
 import type { AmountFormatter } from "../utils/currencyFormat.ts";
 import { openKeyboardNear } from "../utils/focusAndOpenKeyboard.ts";
+import type { Ground } from "../utils/grounds.ts";
 import { keepAboveKeyboard } from "../utils/keepAboveKeyboard.ts";
+import { Amount } from "./Amount.tsx";
 import styles from "./CurrencyRow.module.css";
+import { GLIDING_ITEM_ATTRIBUTE } from "./GlidingList.tsx";
 import { TrashIcon } from "./icons.tsx";
+import { Reveal } from "./Reveal.tsx";
 
 // Long enough for a tap on a k/M chip to land before the blur commits.
 const COMMIT_DELAY_MS = 150;
-const SLIDE_OUT_MS = 180;
-const COLLAPSE_MS = 200;
+const SLIDE_OUT_MS = 220;
+// Between a tile being swiped and the capsule that grows in the space it left.
+const REMOVE_GAP_PX = 8;
 
 const MULTIPLIERS = [
   { label: "k", word: "thousand", places: 3, description: "times 1,000" },
@@ -41,6 +54,7 @@ const MULTIPLIERS = [
 export function CurrencyRow({
   code,
   emoji,
+  ground,
   name,
   value,
   subtitle,
@@ -49,6 +63,8 @@ export function CurrencyRow({
   offerMultipliers,
   isPending,
   isEditing,
+  tileWidth,
+  changeDelay,
   gesture,
   removeFrom,
   onPointerDown,
@@ -61,6 +77,9 @@ export function CurrencyRow({
 }: CurrencyRowProps) {
   const itemRef = useRef<HTMLLIElement>(null);
   const rowRef = useRef<HTMLDivElement>(null);
+  const removeRef = useRef<HTMLDivElement>(null);
+  const subtitleRef = useRef<HTMLSpanElement>(null);
+  const chipsRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const handOffRef = useRef<((input: HTMLInputElement | null) => void) | null>(
@@ -85,6 +104,12 @@ export function CurrencyRow({
         symbols,
       )
     : "0";
+  const symbol = formatter.symbol ?? "";
+  // The amount being replaced still counts while a new one is typed, or the
+  // tile would close up under the first digit.
+  const hasOwnLine = [placeholder, isEditing ? display : ""].some((edited) =>
+    needsOwnLine({ shown: formatted, edited, symbol }, tileWidth),
+  );
 
   // Move focus into the field once it has rendered, keeping the keyboard that
   // the tap opened, and keep the row above the keyboard while editing.
@@ -97,8 +122,9 @@ export function CurrencyRow({
     } else {
       input?.focus({ preventScroll: true });
     }
+    // The chips are still folded, but will need their room.
     const stopKeepingAboveKeyboard = rowRef.current
-      ? keepAboveKeyboard(rowRef.current)
+      ? keepAboveKeyboard(rowRef.current, chipsRef.current?.offsetHeight)
       : undefined;
     // A commit still pending here (the user tapped another row) must run, so
     // the timer is left alone.
@@ -116,9 +142,22 @@ export function CurrencyRow({
 
   useEffect(() => () => clearTimeout(commitTimerRef.current), []);
 
-  // Being deleted: slide the row out from where the swipe left it, then close
-  // the gap. The last frames are held until the row is actually removed, so
-  // it never flashes back in between.
+  // The line under the code says something else while editing, or once another
+  // row sets the amounts. The new words fade in rather than switch.
+  const shownSubtitle = isEditing ? name : subtitle;
+  const lastSubtitleRef = useRef(shownSubtitle);
+  useLayoutEffect(() => {
+    if (lastSubtitleRef.current === shownSubtitle) return;
+    lastSubtitleRef.current = shownSubtitle;
+    subtitleRef.current?.animate?.([{ opacity: 0 }, { opacity: 1 }], {
+      duration: fadeDuration(DUR_BASE_MS),
+      easing: EASE_STANDARD,
+    });
+  }, [shownSubtitle]);
+
+  // Being deleted: the tile flies on from where the swipe left it, and the
+  // capsule behind it spreads and fades. The others close the gap once it is
+  // gone. The last frames are held until then, so it never flashes back.
   const onRemovedRef = useRef(onRemoved);
   useEffect(() => {
     onRemovedRef.current = onRemoved;
@@ -126,34 +165,48 @@ export function CurrencyRow({
   useLayoutEffect(() => {
     if (removeFrom === undefined) return;
     const item = itemRef.current;
-    const button = buttonRef.current;
-    const reduceMotion = globalThis.matchMedia?.(
-      "(prefers-reduced-motion: reduce)",
-    ).matches;
-    if (!item || !button || reduceMotion || !item.animate) {
+    const tile = rowRef.current;
+    if (!item || !tile?.animate) {
       onRemovedRef.current();
       return;
     }
 
     let cancelled = false;
-    const slide = button.animate(
-      [
-        { transform: `translateX(${removeFrom}px)` },
-        { transform: "translateX(-100%)" },
-      ],
-      { duration: SLIDE_OUT_MS, easing: "ease-in", fill: "forwards" },
-    );
-    slide.finished
-      .then(() => {
-        if (cancelled) return;
-        return item.animate(
+    const duration = fadeDuration(SLIDE_OUT_MS);
+    const animations = [
+      item.animate(
+        [{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0 }],
+        {
+          duration,
+          fill: "forwards",
+        },
+      ),
+    ];
+    if (!prefersReducedMotion()) {
+      const timing: KeyframeAnimationOptions = {
+        duration,
+        easing: EASE_LEAVE,
+        fill: "forwards",
+      };
+      animations.push(
+        tile.animate(
           [
-            { height: `${item.offsetHeight}px`, borderBottomWidth: "1px" },
-            { height: "0px", borderBottomWidth: "0px" },
+            { translate: `${removeFrom}px 0` },
+            { translate: "calc(-100% - 32px) 0" },
           ],
-          { duration: COLLAPSE_MS, easing: "ease", fill: "forwards" },
-        ).finished;
-      })
+          timing,
+        ),
+      );
+      if (removeFrom < 0 && removeRef.current) {
+        animations.push(
+          removeRef.current.animate(
+            [{ clipPath: capsule(removeFrom) }, { clipPath: capsule() }],
+            timing,
+          ),
+        );
+      }
+    }
+    Promise.all(animations.map(({ finished }) => finished))
       .then(() => {
         if (!cancelled) onRemovedRef.current();
       })
@@ -248,40 +301,70 @@ export function CurrencyRow({
   const itemStyle: CSSProperties | undefined = gesture.offset
     ? { transform: `translateY(${gesture.offset}px)` }
     : undefined;
-  // While being deleted, the row stays where the swipe left it, with no
-  // transition: a running CSS transition would override the slide-out
-  // animation, so the row would spring back before leaving.
+  // While being deleted, the tile stays where the swipe left it, with no
+  // transition of its own to pull it back before the animation above starts.
   const isRemoving = removeFrom !== undefined;
   const swipeX = isRemoving ? removeFrom : gesture.swipeOffset;
-  const armed = gesture.swipeArmed || (isRemoving && removeFrom < 0);
-  const rowClassName = [
-    styles.row,
-    (gesture.swiping || isRemoving) && styles.swiping,
-  ]
-    .filter(Boolean)
-    .join(" ");
-  const rowStyle: CSSProperties | undefined = swipeX
-    ? { transform: `translateX(${swipeX}px)` }
-    : undefined;
-  // Past the threshold the label leaves the edge and follows the row, 20px
-  // clear of it, which is the cue that letting go will delete.
-  const labelStyle: CSSProperties | undefined = armed
-    ? { transform: `translateX(calc(100% - ${-swipeX - 40}px))` }
-    : undefined;
+  const isArmed = gesture.swipeArmed || (isRemoving && removeFrom < 0);
+  const isFollowing = gesture.swiping || isRemoving || undefined;
+  const capsuleWidth = Math.max(0, -swipeX - REMOVE_GAP_PX);
 
-  if (isEditing) {
-    return (
-      <li className={styles.item} {...{ [ROW_ITEM_ATTRIBUTE]: "" }}>
-        <div ref={rowRef} className={styles.editing}>
-          <div className={styles.editTop}>
-            <span className={styles.flag} aria-hidden="true">
-              {emoji ?? "💰"}
+  return (
+    <li
+      ref={itemRef}
+      className={itemClassName}
+      style={itemStyle}
+      data-ground={ground}
+      onPointerDown={isEditing ? undefined : onPointerDown}
+      {...{ [ROW_ITEM_ATTRIBUTE]: "", [GLIDING_ITEM_ATTRIBUTE]: code }}
+    >
+      <div
+        ref={removeRef}
+        className={styles.remove}
+        style={{ clipPath: capsule(swipeX) }}
+        data-swiping={isFollowing}
+        data-armed={isArmed || undefined}
+        aria-hidden="true"
+      >
+        <span
+          className={styles.removeLabel}
+          style={{ translate: `calc(50% - ${capsuleWidth / 2}px) 0` }}
+        >
+          <TrashIcon size={20} />
+          <span className={styles.removeWord}>
+            <span>Delete</span>
+          </span>
+        </span>
+      </div>
+      <div
+        ref={rowRef}
+        className={styles.tile}
+        style={swipeX ? { translate: `${swipeX}px 0` } : undefined}
+        data-swiping={isFollowing}
+        data-editing={isEditing || undefined}
+        data-own-line={hasOwnLine || undefined}
+      >
+        <span className={styles.well} />
+        <div className={styles.main}>
+          <span className={styles.flag} aria-hidden="true">
+            {emoji ?? "💰"}
+          </span>
+          {/* The button over the tile says all of this when it is there. */}
+          <span className={styles.label} aria-hidden={!isEditing}>
+            <span className={styles.code}>{code}</span>
+            <span ref={subtitleRef} className={styles.subtitle}>
+              {shownSubtitle}
             </span>
-            <span className={`${styles.label} ${styles.editLabel}`}>
-              <span className={styles.code}>{code}</span>
-              <span className={styles.subtitle}>{name}</span>
-            </span>
-            <label className={styles.field}>
+          </span>
+          {isEditing ? (
+            <label
+              className={styles.field}
+              style={widths({
+                "--symbol-ems": symbol,
+                "--typed-ems": display,
+                "--placeholder-ems": placeholder,
+              })}
+            >
               <span className="visually-hidden">Amount in {name}</span>
               {formatter.symbol && (
                 <span className={styles.symbol} aria-hidden="true">
@@ -308,83 +391,83 @@ export function CurrencyRow({
                 }}
               />
             </label>
-          </div>
-          {offerMultipliers && (
-            <div className={styles.chips}>
-              {MULTIPLIERS.map(({ label, word, places, description }) => (
-                <button
-                  key={label}
-                  type="button"
-                  className={styles.chip}
-                  aria-label={`${word}, ${description}`}
-                  aria-disabled={draft === ""}
-                  // Keep focus, and the keyboard, in the amount field.
-                  onPointerDown={(event) => event.preventDefault()}
-                  onMouseDown={(event) => event.preventDefault()}
-                  onClick={() => multiply(places)}
-                >
-                  {label} <span className={styles.chipWord}>{word}</span>
-                </button>
-              ))}
-            </div>
+          ) : (
+            <span
+              className={`${styles.figure} ${isPending ? styles.pending : ""}`}
+              style={widths({ "--amount-ems": formatted })}
+            >
+              {hasValue && <Amount text={formatted} delay={changeDelay} />}
+            </span>
+          )}
+          {!isEditing && !hasValue && isPending && (
+            <span className={styles.awaited} />
           )}
         </div>
-      </li>
-    );
-  }
-
-  return (
-    <li
-      ref={itemRef}
-      className={itemClassName}
-      style={itemStyle}
-      onPointerDown={onPointerDown}
-      {...{ [ROW_ITEM_ATTRIBUTE]: "" }}
-    >
-      <div
-        className={`${styles.swipeAction} ${armed ? styles.armed : ""}`}
-        aria-hidden="true"
-      >
-        <span className={styles.swipeLabel} style={labelStyle}>
-          <TrashIcon size={20} />
-          Delete
-        </span>
+        <Reveal show={isEditing && offerMultipliers} contentRef={chipsRef}>
+          <div className={styles.chips}>
+            {MULTIPLIERS.map(({ label, word, places, description }) => (
+              <button
+                key={label}
+                type="button"
+                className={styles.chip}
+                aria-label={`${word}, ${description}`}
+                aria-disabled={draft === ""}
+                // Keep focus, and the keyboard, in the amount field.
+                onPointerDown={(event) => event.preventDefault()}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => multiply(places)}
+              >
+                {label} <span className={styles.chipWord}>{word}</span>
+              </button>
+            ))}
+          </div>
+        </Reveal>
+        {!isEditing && (
+          <button
+            ref={buttonRef}
+            type="button"
+            className={styles.press}
+            data-code={code}
+            aria-keyshortcuts="Delete Alt+ArrowUp Alt+ArrowDown"
+            aria-label={[
+              name,
+              formatted || "no amount",
+              subtitle !== name && subtitle,
+            ]
+              .filter(Boolean)
+              .join(", ")}
+            onClick={startEditing}
+            onKeyDown={handleButtonKeyDown}
+          />
+        )}
       </div>
-      <button
-        ref={buttonRef}
-        type="button"
-        className={rowClassName}
-        style={rowStyle}
-        data-code={code}
-        aria-keyshortcuts="Delete Alt+ArrowUp Alt+ArrowDown"
-        aria-label={[
-          name,
-          formatted || "no amount",
-          subtitle !== name && subtitle,
-        ]
-          .filter(Boolean)
-          .join(", ")}
-        onClick={startEditing}
-        onKeyDown={handleButtonKeyDown}
-      >
-        <span className={styles.flag} aria-hidden="true">
-          {emoji ?? "💰"}
-        </span>
-        <span className={styles.label}>
-          <span className={styles.code}>{code}</span>
-          <span className={styles.subtitle}>{subtitle}</span>
-        </span>
-        <span className={`${styles.amount} ${isPending ? styles.pending : ""}`}>
-          {formatted}
-        </span>
-      </button>
     </li>
+  );
+}
+
+/**
+ * The part of the delete layer that shows: a capsule as wide as the space a
+ * tile swiped to `offset` leaves, less the gap, or all of it.
+ */
+function capsule(offset?: number): string {
+  const left =
+    offset === undefined
+      ? "0px"
+      : `calc(100% - ${Math.max(0, -offset - REMOVE_GAP_PX)}px)`;
+  return `inset(0px 0px 0px ${left} round var(--radius-tile))`;
+}
+
+/** How wide each text is, for the styles to choose a size that fits. */
+function widths(texts: Record<`--${string}`, string>): CSSProperties {
+  return Object.fromEntries(
+    Object.entries(texts).map(([name, text]) => [name, widthInEms(text)]),
   );
 }
 
 interface CurrencyRowProps {
   code: string;
   emoji?: string;
+  ground?: Ground;
   name: string;
   value?: string;
   /** The rate against the row last typed into, or the currency's name. */
@@ -395,6 +478,10 @@ interface CurrencyRowProps {
   /** Another row's amount is being converted into this one. */
   isPending: boolean;
   isEditing: boolean;
+  /** Holds back this row's change of amount, in milliseconds. */
+  changeDelay: number;
+  /** The width all tiles share, in pixels. */
+  tileWidth: number;
   gesture: RowGestureState;
   /**
    * Set when the row is being deleted: the horizontal offset its slide-out

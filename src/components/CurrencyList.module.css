@@ -1,13 +1,22 @@
+.view {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  --bar-h: calc(var(--header-h) + var(--safe-t));
+}
+
+/* The list runs under it. */
 .header {
-  flex-shrink: 0;
-  padding: env(safe-area-inset-top, 0px) max(12px, env(safe-area-inset-right)) 0
-    max(20px, env(safe-area-inset-left));
-  background: var(--header-bg);
-  border-bottom: 1px solid var(--header-line);
+  position: absolute;
+  z-index: 3;
+  inset: 0 0 auto;
+  isolation: isolate;
+  padding: var(--safe-t) calc(var(--space-4) + var(--safe-r)) 0
+    calc(20px + var(--safe-l));
 }
 
 .headerBar {
-  height: 68px;
+  height: var(--header-h);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -15,69 +24,44 @@
 
 .title {
   margin: 0;
-  color: var(--accent);
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: -0.01em;
-}
-
-.addButton {
-  width: 44px;
-  height: 44px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: 0;
-  border-radius: 22px;
-  background: var(--accent);
-  color: var(--on-accent);
-  transition: background 0.15s;
-}
-
-.addButton:active {
-  background: var(--accent-pressed);
-}
-
-.addButton:focus-visible {
-  outline-offset: 2px;
-}
-
-.listArea {
-  position: relative;
-  flex: 1;
-  min-height: 0;
+  font-family: var(--font-title);
+  font-size: 2rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.015em;
 }
 
 .scroller {
   height: 100%;
-  overflow-y: auto;
+  padding-top: var(--bar-h);
+  scroll-padding-top: var(--bar-h);
+  /* A tile being deleted leaves over the edge without making it scroll. */
+  overflow: hidden auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
 }
 
 .list {
   position: relative;
+  /* Amounts are sized by how wide a tile is. */
+  container-type: inline-size;
+  display: grid;
+  /* As wide as the screen, however long an amount is. */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
   margin: 0;
-  padding: 0;
+  padding: var(--space-1) calc(var(--space-4) + var(--safe-r)) 0
+    calc(var(--space-4) + var(--safe-l));
   list-style: none;
 }
 
 .hint {
   margin: 0;
-  /* The list runs behind the home indicator; its end stays clear of it. */
-  padding: 16px 24px calc(40px + env(safe-area-inset-bottom, 0px));
-  color: var(--text-secondary);
-  font-size: 13px;
+  /* The list runs behind the home indicator and any notice at the bottom of
+     the screen; its end stays clear of both. */
+  padding: var(--space-4) var(--space-5) calc(96px + var(--safe-b));
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
   text-align: center;
-}
-
-.fade {
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 32px;
-  background: linear-gradient(to bottom, transparent, var(--bg));
-  pointer-events: none;
+  text-wrap: balance;
 }

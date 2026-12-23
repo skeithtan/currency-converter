@@ -1,6 +1,6 @@
-import "@fontsource-variable/ibm-plex-sans/index.css";
 import "./styles/tokens.css";
 import "./styles/base.css";
+import "./styles/glass.css";
 import { StrictMode } from "react";
 import ReactDOM from "react-dom/client";
 import { App } from "./App.tsx";

@@ -46,3 +46,12 @@ test("rows between the old and new place move aside by one row", () => {
     [0, 68, 68, 0],
   );
 });
+
+test("displacement includes the gap between items", () => {
+  // Three 72px tiles, 8px apart: making room for one takes 80px.
+  const boxes = [0, 80, 160].map((top) => ({ top, height: 72 }));
+  const pitch = 80;
+  assert.equal(dropIndex(boxes, 0, 160), 2);
+  assert.equal(displacement(1, 0, 2, pitch), -80);
+  assert.equal(displacement(2, 0, 2, pitch), -80);
+});

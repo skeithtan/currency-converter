@@ -1,0 +1,67 @@
+/* Every button is at least 44px to touch and gives a little when pressed. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--touch);
+  min-width: var(--touch);
+  padding: 0 var(--space-4);
+  border: 0;
+  border-radius: calc(var(--touch) / 2);
+  background: transparent;
+  color: var(--fg);
+  font-weight: 600;
+  touch-action: manipulation;
+  transition:
+    background var(--dur-fast) var(--ease-standard),
+    transform var(--dur-fast) var(--ease-out),
+    opacity var(--dur-base) var(--ease-standard);
+}
+
+.button:active:not(:disabled) {
+  background: var(--hover);
+  transform: scale(0.94);
+}
+
+.button:disabled {
+  opacity: 0.45;
+}
+
+.primary {
+  background: var(--accent-fill);
+  color: var(--accent-fg);
+}
+
+.primary:active:not(:disabled) {
+  background: color-mix(in srgb, var(--accent-fill) 80%, var(--fg));
+}
+
+/* With the global `glass` class: floats over the list. */
+.accentGlass {
+  background: var(--glass-accent);
+  color: var(--glass-accent-ink);
+}
+
+.accentGlass:active:not(:disabled) {
+  background: color-mix(in srgb, var(--fg) 20%, var(--glass-accent));
+}
+
+.round {
+  flex: none;
+  padding: 0;
+  border-radius: 50%;
+}
+
+@media (hover: hover) {
+  .button:hover:not(:disabled, .primary, .accentGlass) {
+    background: var(--hover);
+  }
+
+  .accentGlass:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--fg) 12%, var(--glass-accent));
+  }
+
+  .primary:hover:not(:disabled) {
+    background: color-mix(in srgb, var(--accent-fill) 88%, var(--fg));
+  }
+}

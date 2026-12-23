@@ -1,10 +1,18 @@
 import {
   type PointerEvent as ReactPointerEvent,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
-import { prefersReducedMotion } from "../utils/reducedMotion.ts";
+import { useLingering } from "../hooks/useLingering.ts";
+import {
+  EASE_LEAVE,
+  EASE_OUT,
+  prefersReducedMotion,
+  REDUCED_FADE_MS,
+  SPRING,
+} from "../utils/motion.ts";
 import {
   dragOpacity,
   flingOffset,
@@ -13,6 +21,8 @@ import {
   releaseVelocity,
   shouldDismissToast,
 } from "../utils/toastSwipe.ts";
+import { AlertIcon, TrashIcon, UndoIcon } from "./icons.tsx";
+import notice from "./notice.module.css";
 import styles from "./Toast.module.css";
 
 const VISIBLE_MS = 4000;
@@ -23,14 +33,19 @@ const TAP_SLOP_PX = 6;
 // How much further a dismissed toast travels as it fades out.
 const FLING_EXTRA_PX = 160;
 const FLING_MS = 200;
-const SETTLE_MS = 240;
+const SETTLE_MS = 260;
+// It slides in from beyond the edge of the screen and back out past it.
+const SLIDE_PX = 150;
+const SLIDE_IN_MS = 560;
+const SLIDE_OUT_MS = 250;
 const MAX_SAMPLES = 8;
 // A click that ends a swipe must not also press the button.
 const SUPPRESS_CLICK_MS = 250;
 
 export interface ToastData {
+  kind: "removed" | "error";
   message: string;
-  action?: { label: string; onAction(): void };
+  onUndo?(): void;
 }
 
 /**
@@ -38,12 +53,18 @@ export interface ToastData {
  * swiped away in any direction.
  */
 export function Toast({ toast, onDismiss }: ToastProps) {
+  const entries = useLingering(toast, SLIDE_OUT_MS);
   return (
     <div className={styles.region} role="status" aria-live="polite">
-      {toast !== null && (
+      {entries.map(({ item, leaving }) => (
         // Each toast starts afresh, even when it replaces another.
-        <ToastCard key={keyOf(toast)} toast={toast} onDismiss={onDismiss} />
-      )}
+        <ToastCard
+          key={keyOf(item)}
+          toast={item}
+          leaving={leaving}
+          onDismiss={onDismiss}
+        />
+      ))}
     </div>
   );
 }
@@ -63,7 +84,11 @@ interface Gesture {
   listeners: AbortController;
 }
 
-function ToastCard({ toast, onDismiss }: ToastProps & { toast: ToastData }) {
+function ToastCard({
+  toast,
+  leaving,
+  onDismiss,
+}: ToastProps & { toast: ToastData; leaving: boolean }) {
   const cardRef = useRef<HTMLDivElement>(null);
   const gestureRef = useRef<Gesture | null>(null);
   const settlingRef = useRef<Animation | null>(null);
@@ -72,7 +97,8 @@ function ToastCard({ toast, onDismiss }: ToastProps & { toast: ToastData }) {
   // The toast stays while a finger is on it, and once it is flying away the
   // animation decides when it goes.
   const [isHeld, setIsHeld] = useState(false);
-  const [isLeaving, setIsLeaving] = useState(false);
+  const [isFlying, setIsFlying] = useState(false);
+  const isLeaving = isFlying || leaving;
 
   useEffect(() => {
     mountedRef.current = true;
@@ -82,11 +108,40 @@ function ToastCard({ toast, onDismiss }: ToastProps & { toast: ToastData }) {
     };
   }, []);
 
+  // Like the system's own glances: in from the edge, solid, settling with a
+  // slight overshoot. A finger may catch it on the way.
+  useLayoutEffect(() => {
+    settlingRef.current =
+      cardRef.current?.animate?.(
+        prefersReducedMotion()
+          ? [{ opacity: 0 }, { opacity: 1 }]
+          : [{ translate: `0 ${SLIDE_PX}px` }, { translate: "0 0" }],
+        prefersReducedMotion()
+          ? { duration: REDUCED_FADE_MS }
+          : { duration: SLIDE_IN_MS, easing: SPRING },
+      ) ?? null;
+  }, []);
+
+  // Out the same way, unless it was flicked off and is already gone.
+  useLayoutEffect(() => {
+    if (!leaving || isFlying) return;
+    cardRef.current?.animate?.(
+      prefersReducedMotion()
+        ? [{ opacity: 0 }]
+        : [{ translate: `0 ${SLIDE_PX}px` }],
+      {
+        duration: prefersReducedMotion() ? REDUCED_FADE_MS : SLIDE_OUT_MS,
+        easing: EASE_LEAVE,
+        fill: "forwards",
+      },
+    );
+  }, [leaving, isFlying]);
+
   useEffect(() => {
     if (isHeld || isLeaving) return;
     const timer = setTimeout(
       onDismiss,
-      toast.action ? VISIBLE_WITH_ACTION_MS : VISIBLE_MS,
+      toast.onUndo ? VISIBLE_WITH_ACTION_MS : VISIBLE_MS,
     );
     return () => clearTimeout(timer);
   }, [toast, onDismiss, isHeld, isLeaving]);
@@ -194,7 +249,7 @@ function ToastCard({ toast, onDismiss }: ToastProps & { toast: ToastData }) {
 
   function flyAway(dx: number, dy: number) {
     const card = cardRef.current;
-    setIsLeaving(true);
+    setIsFlying(true);
     if (!card?.animate || prefersReducedMotion()) {
       onDismiss();
       return;
@@ -228,14 +283,16 @@ function ToastCard({ toast, onDismiss }: ToastProps & { toast: ToastData }) {
         { translate: `${dx}px ${dy}px`, opacity },
         { translate: "0px 0px", opacity: 1 },
       ],
-      { duration: SETTLE_MS, easing: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+      { duration: SETTLE_MS, easing: EASE_OUT },
     );
   }
 
   return (
     <div
       ref={cardRef}
-      className={styles.toast}
+      className={`glass ${notice.capsule} ${styles.toast}`}
+      data-tone={toast.kind === "error" ? "error" : undefined}
+      data-leaving={leaving || undefined}
       onPointerDown={handlePointerDown}
       onClickCapture={(event) => {
         if (event.timeStamp >= suppressClicksUntilRef.current) return;
@@ -243,15 +300,23 @@ function ToastCard({ toast, onDismiss }: ToastProps & { toast: ToastData }) {
         event.stopPropagation();
       }}
     >
-      <p className={styles.message}>{toast.message}</p>
-      {toast.action && (
+      <span className={notice.chip}>
+        {toast.kind === "error" ? (
+          <AlertIcon size={20} />
+        ) : (
+          <TrashIcon size={18} />
+        )}
+      </span>
+      <p className={notice.text}>{toast.message}</p>
+      {toast.onUndo && (
         <button
           type="button"
-          className={styles.action}
+          className={`${notice.button} ${notice.solid}`}
+          aria-label="Undo"
           disabled={isLeaving}
-          onClick={toast.action.onAction}
+          onClick={toast.onUndo}
         >
-          {toast.action.label}
+          <UndoIcon size={20} />
         </button>
       )}
     </div>

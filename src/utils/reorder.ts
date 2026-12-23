@@ -41,15 +41,16 @@ export function dropIndex(
 
 /**
  * How far an item that is not being dragged moves aside to open a gap for the
- * dragged one, in pixels.
+ * dragged one, in pixels. `pitch` is the dragged item's height and the gap
+ * beside it.
  */
 export function displacement(
   index: number,
   from: number,
   to: number,
-  draggedHeight: number,
+  pitch: number,
 ): number {
-  if (from < to && index > from && index <= to) return -draggedHeight;
-  if (to < from && index >= to && index < from) return draggedHeight;
+  if (from < to && index > from && index <= to) return -pitch;
+  if (to < from && index >= to && index < from) return pitch;
   return 0;
 }

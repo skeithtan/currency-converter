@@ -25,7 +25,8 @@ export interface DragState {
   to: number;
   /** How far the lifted row has moved from its resting place, in pixels. */
   offset: number;
-  height: number;
+  /** How far others move to make room: the row and the gap beside it. */
+  pitch: number;
 }
 
 export interface SwipeState {
@@ -59,6 +60,7 @@ interface Gesture {
   timer?: ReturnType<typeof setTimeout>;
   mode: "pending" | "drag" | "swipe";
   boxes: ItemBox[];
+  pitch: number;
   width: number;
 }
 
@@ -165,13 +167,15 @@ export function useRowGestures<T extends HTMLElement>({
     const box = gesture.boxes[gesture.index];
     if (!box || gesture.boxes.length < 2) return end(false);
 
+    const [first, second] = gesture.boxes;
+    gesture.pitch = box.height + second.top - (first.top + first.height);
     gesture.mode = "drag";
     navigator.vibrate?.(10);
     updateDrag({
       from: gesture.index,
       to: gesture.index,
       offset: 0,
-      height: box.height,
+      pitch: gesture.pitch,
     });
   }
 
@@ -196,7 +200,7 @@ export function useRowGestures<T extends HTMLElement>({
       from: index,
       to: dropIndex(boxes, index, box.top + offset),
       offset,
-      height: box.height,
+      pitch: gesture.pitch,
     });
   }
 
@@ -249,6 +253,7 @@ export function useRowGestures<T extends HTMLElement>({
       startY: event.clientY,
       mode: "pending",
       boxes: [],
+      pitch: 0,
       width: event.currentTarget.offsetWidth,
     };
     gestureRef.current = gesture;
@@ -303,7 +308,7 @@ export function useRowGestures<T extends HTMLElement>({
     return {
       lifted: false,
       dragging: true,
-      offset: displacement(index, drag.from, drag.to, drag.height),
+      offset: displacement(index, drag.from, drag.to, drag.pitch),
       ...swipeFields,
     };
   }
@@ -311,6 +316,8 @@ export function useRowGestures<T extends HTMLElement>({
   return {
     listRef,
     itemState,
+    /** The row being dragged, if any. */
+    draggedIndex: drag?.from,
     onPointerDown: handlePointerDown,
     /** Whether a click is the tail end of a drag or swipe rather than a tap. */
     shouldSuppressClick: () =>

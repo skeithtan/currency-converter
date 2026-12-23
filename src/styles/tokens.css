@@ -1,88 +1,175 @@
-/* Emerald, with a lighter partner for dark mode so accents keep their contrast
-   on black (#0F7A50 is 5.4:1 on white, #3DDC97 11.9:1 on black). */
+/* Pianissimo's design tokens: quiet olive neutrals, a moss accent, rounded
+   system type, and no blurred shadows (elevation is tone and a hairline).
+
+   Surfaces from the page up: --bg, then --bg-elevated for sheets, --fill for
+   wells and quiet controls. --accent is the accent as text, icon and ring;
+   --accent-fill is the accent as a solid surface with --accent-fg on it. */
 
 :root {
   color-scheme: light dark;
 
-  --font:
-    "IBM Plex Sans Variable", -apple-system, BlinkMacSystemFont, "Segoe UI",
-    Roboto, "Helvetica Neue", Arial, sans-serif, "Apple Color Emoji",
-    "Segoe UI Emoji", "Segoe UI Symbol";
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  /* Titles, codes and amounts. */
+  --font-title: ui-rounded, "SF Pro Rounded", var(--font);
 
-  --page: #f1f4f2;
-  --bg: #ffffff;
-  --surface: #ffffff;
-  --text: #121413;
-  --text-secondary: #5a615d;
-  --divider: #e7eae8;
+  --text-xs: 0.8125rem;
+  --text-s: 0.9375rem;
+  --text-l: 1.1875rem;
 
-  --accent: #0f7a50;
-  --accent-pressed: #0b5e3d;
-  --on-accent: #ffffff;
-  --accent-soft: #dbf0e5;
-  --accent-soft-pressed: #c7e6d6;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
 
-  --header-bg: #edf7f2;
-  --header-line: #e2e6e3;
-  --row-pressed: #f2f5f3;
-  --row-active: #eff8f3;
-  --field-bg: #ffffff;
-  --search-bg: #ffffff;
-  --field-border: #cfe0d6;
-  --check-ring: #bfc7c2;
-  --backdrop: rgb(18 20 19 / 40%);
+  /* Motion. src/utils/motion.ts mirrors these for scripted animations.
+     Reduced motion shortens them (below) but never to zero, because a short
+     fade still says that something changed. */
+  --dur-fast: 140ms;
+  --dur-base: 200ms;
+  --dur-slow: 300ms;
+  --dur-roll: 480ms;
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  /* Quick off the mark, soft at the end. */
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
-  --warning: #8a5300;
-  --warning-bg: #fdf3e1;
-  /* White on this red is 5:1; the iOS system red is only 3.5:1. */
-  --danger: #d32f2f;
-  --on-danger: #ffffff;
-  /* White in dark mode too. On the white app it needs its edge and shadow to
-     stand out. */
-  --toast-bg: #ffffff;
-  --toast-text: #121413;
-  --toast-action: #0f7a50;
-  --toast-action-pressed: rgb(15 122 80 / 12%);
-  --toast-edge: rgb(18 20 19 / 8%);
+  --bg: #f2f4ef;
+  --bg-elevated: #ffffff;
+  --fill: #e4e9de;
+  --fg: #2c3226;
+  --fg-muted: #65705d;
+  --border: #ced7c4;
+  --hover: color-mix(in srgb, var(--fg) 7%, transparent);
 
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 6%), 0 12px 40px rgb(0 0 0 / 8%);
-  --shadow-lifted: 0 10px 28px rgb(0 0 0 / 18%);
-  --shadow-sheet: 0 -8px 32px rgb(0 0 0 / 12%);
-  --shadow-toast: 0 2px 6px rgb(0 0 0 / 8%), 0 12px 32px rgb(0 0 0 / 16%);
+  --accent: #59643b;
+  --accent-fill: #59643b;
+  --accent-fg: #ffffff;
+  /* A value that just changed: vivid enough to be seen on the words alone. */
+  --changed: #3a7400;
+  --warning: #9a5b00;
+  --danger: #d4201a;
+  --danger-bg: #fbe4df;
+  --danger-solid: #d4201a;
+  --danger-solid-fg: #ffffff;
+
+  /* The quiet grounds of the currencies, each with a mark color of its own. */
+  --tile-moss: #dbe4cd;
+  --tile-moss-mark: #8a9b62;
+  --tile-sand: #ece4d0;
+  --tile-sand-mark: #b29d67;
+  --tile-clay: #eadcd5;
+  --tile-clay-mark: #b98c7d;
+  --tile-fern: #d7e4dc;
+  --tile-fern-mark: #7d9c8a;
+  --tile-wheat: #e9e7cb;
+  --tile-wheat-mark: #a5a058;
+
+  /* Glass (glass.css): solid here, see-through below where the browser can
+     blur what is behind it. */
+  --glass: var(--bg-elevated);
+  /* The strong glass of the one thing to press, with a mark that suits it. */
+  --glass-accent: #a5b77f;
+  --glass-accent-ink: #12180a;
+  --glass-tile: 100%;
+  --glass-bar: 100%;
+  --glass-filter: none;
+  --glass-filter-bar: none;
+  --glass-filter-edge: none;
+  --glass-rim: 0 0 0 1px color-mix(in srgb, var(--fg) 8%, transparent);
+
+  --radius-m: 18px;
+  --radius-tile: 28px;
+  --touch: 48px;
+  --header-h: 72px;
+  --safe-t: env(safe-area-inset-top, 0px);
+  --safe-r: env(safe-area-inset-right, 0px);
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  --safe-l: env(safe-area-inset-left, 0px);
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --page: #000000;
-    --bg: #000000;
-    --surface: #121614;
-    --text: #f1f3f2;
-    --text-secondary: #98a19c;
-    --divider: #1d2320;
+    --bg: #0f1010;
+    --bg-elevated: #1c1e1c;
+    --fill: #252926;
+    --fg: #eff2e8;
+    --fg-muted: #c0cab3;
+    --border: #393e38;
 
-    --accent: #3ddc97;
-    --accent-pressed: #2fb87c;
-    --on-accent: #03140c;
-    --accent-soft: #0b2c1e;
-    --accent-soft-pressed: #10402b;
+    --accent: #d2dab4;
+    --accent-fill: #c9d5a1;
+    --accent-fg: #2a321d;
+    --changed: #a9e34f;
+    --glass-accent: #63774a;
+    --glass-accent-ink: #f8fcf0;
+    --warning: #ffc266;
+    --danger: #ff6b55;
+    --danger-bg: #3f1b14;
 
-    --header-bg: #05130c;
-    --header-line: #1d2320;
-    --row-pressed: #0d1210;
-    --row-active: #06160e;
-    --field-bg: #0a0e0c;
-    --search-bg: #1a211d;
-    --field-border: #2a332e;
-    --check-ring: #4a544e;
-    --backdrop: rgb(0 0 0 / 60%);
+    --tile-moss: #2a3127;
+    --tile-moss-mark: #a3b37a;
+    --tile-sand: #2e2a20;
+    --tile-sand-mark: #b09c68;
+    --tile-clay: #2f2724;
+    --tile-clay-mark: #b18a7d;
+    --tile-fern: #232d29;
+    --tile-fern-mark: #86a897;
+    --tile-wheat: #2c2b1d;
+    --tile-wheat-mark: #ada85f;
+  }
+}
 
-    --warning: #f0b45c;
-    --warning-bg: #2a1d08;
-    --toast-edge: transparent;
+/* Safari before 18 only has a prefixed blur that takes no custom property.
+   content-visibility, as new there, tells the two apart. */
+@supports (backdrop-filter: blur(1px)) and (content-visibility: auto) {
+  :root {
+    /* Pianissimo grays what passes behind on light, as it is black notes. Here
+       it is colored tiles, and the glass takes on their color instead. */
+    --glass: rgb(255 255 255 / 48%);
+    --glass-accent: rgb(122 152 68 / 63%);
+    --glass-tile: 62%;
+    --glass-bar: 50%;
+    --glass-filter: blur(12px) contrast(0.8) brightness(1.1) saturate(2);
+    --glass-filter-bar: blur(16px) contrast(0.8) brightness(1.1) saturate(2);
+    --glass-filter-edge: blur(3px);
+    --glass-rim:
+      inset 0 0 0 1.5px rgb(255 255 255 / 20%), 0 0 0 1px rgb(44 50 38 / 10%);
+  }
 
-    --shadow-card: 0 0 0 1px #1d2320;
-    --shadow-lifted: 0 10px 28px rgb(0 0 0 / 70%);
-    --shadow-sheet: 0 -8px 32px rgb(0 0 0 / 60%);
-    --shadow-toast: 0 10px 28px rgb(0 0 0 / 70%);
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --glass: rgb(36 39 37 / 50%);
+      --glass-accent: rgb(138 174 66 / 48%);
+      --glass-tile: 54%;
+      --glass-bar: 30%;
+      --glass-filter: blur(25px) saturate(1.2);
+      --glass-filter-bar: blur(29px) saturate(1.2);
+      --glass-rim:
+        inset 0 0 0 1px rgb(255 255 255 / 12%), 0 0 0 1px rgb(0 0 0 / 35%);
+    }
+  }
+}
+
+/* Solid again for anyone who asks for less transparency or more contrast. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more),
+  (forced-colors: active) {
+  :root:root {
+    --glass: var(--bg-elevated);
+    --glass-accent: var(--accent-fill);
+    --glass-accent-ink: var(--accent-fg);
+    --glass-tile: 100%;
+    --glass-bar: 100%;
+    --glass-filter: none;
+    --glass-filter-bar: none;
+    --glass-filter-edge: none;
+    --glass-rim: 0 0 0 1px var(--border);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --dur-fast: 60ms;
+    --dur-base: 90ms;
+    --dur-slow: 90ms;
   }
 }

@@ -1,17 +1,24 @@
-import styles from "./StaleRatesNotice.module.css";
+import { usePresence } from "../hooks/usePresence.ts";
 import { ClockIcon, CloseIcon } from "./icons.tsx";
+import notice from "./notice.module.css";
+import styles from "./StaleRatesNotice.module.css";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+const SLIDE_OUT_MS = 250;
 
 /**
- * A slim, dismissible bar noting that the rates in use are more than a day
- * old. It sits below the list rather than over it and never interrupts input.
+ * A small, dismissible capsule noting that the rates in use are more than a
+ * day old. The list can always be scrolled clear of it.
  */
 export function StaleRatesNotice({
+  show,
   fetchedAt,
   now,
   onDismiss,
 }: StaleRatesNoticeProps) {
+  const phase = usePresence(show, SLIDE_OUT_MS);
+  if (phase === "hidden") return null;
+
   const fetchedDate = new Date(fetchedAt);
   const days = Math.max(
     1,
@@ -26,15 +33,23 @@ export function StaleRatesNotice({
   });
 
   return (
-    <div className={styles.notice} role="status">
-      <ClockIcon size={18} className={styles.icon} />
-      <p className={styles.text} title={exactDate}>
-        Rates are {days === 1 ? "1 day" : `${days} days`} old and may be
-        outdated
+    <div
+      className={`glass ${notice.capsule} ${styles.notice}`}
+      data-tone="warning"
+      data-phase={phase}
+      inert={!show}
+      role="status"
+    >
+      <span className={notice.chip}>
+        <ClockIcon size={20} />
+      </span>
+      <p className={notice.text} title={exactDate}>
+        Rates are {days === 1 ? "1 day" : `${days} days`} old
+        <small className={notice.detail}>Amounts may be outdated</small>
       </p>
       <button
         type="button"
-        className={styles.dismiss}
+        className={notice.button}
         aria-label="Dismiss stale rates notice"
         onClick={onDismiss}
       >
@@ -45,6 +60,7 @@ export function StaleRatesNotice({
 }
 
 interface StaleRatesNoticeProps {
+  show: boolean;
   fetchedAt: string;
   now: Date;
   onDismiss(): void;

@@ -13,114 +13,90 @@
   flex-direction: column;
 }
 
-.backdrop {
-  position: absolute;
-  inset: 0;
-  background: var(--backdrop);
-  animation: fade-in 0.22s ease-out;
-}
-
 .sheet {
+  --bar-ground: var(--bg-elevated);
+  --bar-h: calc(
+    var(--safe-t) +
+    var(--header-h) +
+    var(--touch) +
+    var(--space-2)
+  );
   position: relative;
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
-  margin-top: calc(env(safe-area-inset-top, 0px) + 12px);
-  overflow: hidden;
-  background: var(--surface);
-  border-radius: 14px 14px 0 0;
-  box-shadow: var(--shadow-sheet);
-}
-
-.closing .backdrop {
-  animation: fade-out 0.2s ease-in forwards;
-}
-
-.closing .sheet {
-  animation: slide-down 0.2s ease-in forwards;
+  /* Clips without ever scrolling, as `hidden` would for a focused field. */
+  overflow: clip;
+  background: var(--bar-ground);
 }
 
 .page .sheet {
-  margin-top: 0;
-  background: var(--bg);
-  border-radius: 0;
-  box-shadow: none;
+  --bar-ground: var(--bg);
 }
 
+/* The results run under it. */
 .header {
-  flex-shrink: 0;
-  padding: 0 max(0px, env(safe-area-inset-right)) 0
-    max(0px, env(safe-area-inset-left));
-  background: var(--header-bg);
-  border-bottom: 1px solid var(--header-line);
+  position: absolute;
+  z-index: 1;
+  inset: 0 0 auto;
+  isolation: isolate;
+  height: var(--bar-h);
+  padding: var(--safe-t) calc(var(--space-4) + var(--safe-r)) var(--space-1)
+    calc(var(--space-4) + var(--safe-l));
 }
 
-.page .header {
-  padding-top: env(safe-area-inset-top, 0px);
-}
-
+/* As tall as the list's header, so Done is where the button was. */
 .bar {
-  height: 56px;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  padding: 0 8px;
-}
-
-.barEnd {
+  min-height: var(--header-h);
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-1);
 }
 
 .title {
+  flex: 1;
+  min-width: 0;
   margin: 0;
-  font-size: 17px;
-  font-weight: 600;
+  padding-left: var(--space-1);
+  font-family: var(--font-title);
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
 }
 
-.textButton {
-  height: 44px;
-  padding: 0 12px;
-  border: 0;
-  border-radius: 10px;
-  background: transparent;
-  color: var(--accent);
-  font-size: 17px;
-}
-
-.textButton:disabled {
-  color: var(--text-secondary);
-  opacity: 0.5;
+.page .title {
+  font-size: 1.75rem;
 }
 
 .done {
-  font-weight: 600;
+  flex: none;
+  padding: 0 20px;
 }
 
 .intro {
-  margin: 0 20px 4px;
-  color: var(--text-secondary);
-  font-size: 15px;
+  margin: 0;
+  padding: var(--space-2) var(--space-3) 0;
+  color: var(--fg-muted);
+  font-size: var(--text-s);
 }
 
 .search {
-  height: 44px;
+  height: var(--touch);
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 8px 16px 12px;
-  padding: 0 6px 0 12px;
-  border: 1px solid var(--field-border);
-  border-radius: 12px;
-  background: var(--search-bg);
-  color: var(--text-secondary);
+  gap: var(--space-2);
+  padding: 0 var(--space-1) 0 var(--space-4);
+  border-radius: calc(var(--touch) / 2);
+  background: var(--fill);
+  color: var(--fg-muted);
   cursor: text;
+  transition: box-shadow var(--dur-fast) var(--ease-standard);
 }
 
 .search:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 1px var(--accent);
+  box-shadow: 0 0 0 2px var(--accent);
 }
 
 .searchInput {
@@ -130,19 +106,16 @@
   border: 0;
   outline: 0;
   background: transparent;
-  color: var(--text);
+  color: var(--fg);
   /* 16px or more stops iOS zooming in on focus. */
-  font-size: 17px;
+  font-size: 1.0625rem;
   -webkit-appearance: none;
   appearance: none;
 }
 
-.searchInput:focus-visible {
-  outline: none;
-}
-
 .searchInput::placeholder {
-  color: var(--text-secondary);
+  color: var(--fg-muted);
+  opacity: 1;
 }
 
 .searchInput::-webkit-search-cancel-button {
@@ -150,23 +123,29 @@
 }
 
 .clear {
-  width: 32px;
-  height: 32px;
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  flex: none;
+  place-items: center;
   padding: 0;
   border: 0;
-  border-radius: 16px;
+  border-radius: 50%;
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--fg-muted);
+  animation: appear var(--dur-fast) var(--ease-standard);
+}
+
+.clear:active {
+  background: var(--hover);
 }
 
 .results {
   flex: 1;
   min-height: 0;
-  padding-bottom: env(safe-area-inset-bottom, 0px);
+  scroll-padding-top: var(--bar-h);
+  padding: var(--bar-h) calc(var(--space-2) + var(--safe-r))
+    calc(var(--space-5) + var(--safe-b)) calc(var(--space-2) + var(--safe-l));
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
@@ -174,12 +153,12 @@
 
 .sectionTitle {
   margin: 0;
-  padding: 18px 20px 6px;
-  color: var(--text-secondary);
-  font-size: 13px;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  padding: var(--space-4) var(--space-3) var(--space-1);
+  font-family: var(--font-title);
+  font-size: var(--text-l);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
 }
 
 .list {
@@ -194,31 +173,36 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 8px max(20px, env(safe-area-inset-right)) 8px
-    max(20px, env(safe-area-inset-left));
+  padding: var(--space-2) var(--space-3);
   border: 0;
-  border-bottom: 1px solid var(--divider);
+  border-radius: var(--radius-m);
   background: transparent;
-  color: var(--text);
+  color: var(--fg);
   text-align: left;
+  transition: background var(--dur-fast) var(--ease-standard);
 }
 
 .option:active {
-  background: var(--row-pressed);
+  background: var(--hover);
+}
+
+.option:focus-visible {
+  outline-offset: -3px;
 }
 
 @media (hover: hover) {
   .option:hover {
-    background: var(--row-pressed);
+    background: var(--hover);
   }
 }
 
 .flag {
-  flex-shrink: 0;
-  width: 30px;
-  font-size: 26px;
+  flex: none;
+  width: 34px;
+  display: grid;
+  place-items: center;
+  font-size: 28px;
   line-height: 1;
-  text-align: center;
 }
 
 .label {
@@ -226,19 +210,20 @@
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 2px;
 }
 
 .code {
-  font-size: 17px;
-  font-weight: 600;
-  line-height: 1.2;
+  font-family: var(--font-title);
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
 }
 
 .detail {
   overflow: hidden;
-  color: var(--text-secondary);
-  font-size: 13px;
+  color: var(--fg-muted);
+  font-size: var(--text-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -246,51 +231,52 @@
 .check {
   width: 26px;
   height: 26px;
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  border: 2px solid var(--check-ring);
-  border-radius: 13px;
-  color: var(--on-accent);
+  display: grid;
+  flex: none;
+  place-items: center;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+  color: var(--accent-fg);
   transition:
-    background 0.12s,
-    border-color 0.12s;
+    background var(--dur-fast) var(--ease-standard),
+    border-color var(--dur-fast) var(--ease-standard);
+}
+
+/* The tick is always there: drawn in when chosen, and back out when not. */
+.check path {
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  transition:
+    stroke-dashoffset 260ms var(--ease-out),
+    opacity var(--dur-fast) var(--ease-standard);
 }
 
 .option[aria-pressed="true"] .check {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--accent-fill);
+  border-color: var(--accent-fill);
+}
+
+.option[aria-pressed="true"] .check path {
+  stroke-dashoffset: 0;
+  opacity: 1;
 }
 
 .empty {
   margin: 0;
   padding: 48px 32px;
-  color: var(--text-secondary);
+  color: var(--fg-muted);
   text-align: center;
 }
 
-@keyframes slide-down {
-  to {
-    transform: translateY(100%);
-  }
-}
-
-@keyframes fade-in {
+@keyframes appear {
   from {
     opacity: 0;
   }
 }
 
-@keyframes fade-out {
-  to {
-    opacity: 0;
-  }
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .overlay .sheet,
-  .overlay .backdrop {
-    animation: none;
+  .check path {
+    transition: opacity var(--dur-fast);
   }
 }

@@ -1,0 +1,20 @@
+.reveal {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows var(--dur-slow) var(--ease-standard),
+    opacity var(--dur-base) var(--ease-standard);
+}
+
+.reveal:is([data-phase="entering"], [data-phase="leaving"]) {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.fold {
+  min-height: 0;
+  overflow: clip;
+  /* Clips vertically, with room for a focus ring at the sides. */
+  margin-inline: -6px;
+  padding-inline: 6px;
+}

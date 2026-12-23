@@ -1,0 +1,74 @@
+/* One material for whatever floats: the button that adds currencies, a header
+   while its list runs under it, toasts and notices, a tile being dragged. What
+   is read stays solid, and so does what stands on glass.
+
+   A piece of glass fades by its own opacity only. Under a parent with opacity,
+   a filter or a mask, it has nothing to blur. */
+
+:where(.glass) {
+  background: var(--glass);
+  box-shadow: var(--glass-rim);
+}
+
+/* A bar's glass is in the color of the page under it, and has no lower edge: it
+   thins out past the bar, and the blur with it, so what scrolls up softens
+   before it dissolves. Two layers behind the bar's content, as one blur cannot
+   change along its length: ::after, longer and barely blurred, then ::before.
+   They are only there while something is under them, so at the top the bar is
+   simply part of the page. */
+.glass-bar::before,
+.glass-bar::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 var(--reach);
+  opacity: 0;
+  mask-image: linear-gradient(
+    #000 calc(100% - var(--fade)),
+    rgb(0 0 0 / 74%) calc(100% - var(--fade) * 0.7),
+    rgb(0 0 0 / 26%) calc(100% - var(--fade) * 0.3),
+    transparent
+  );
+  transition: opacity var(--dur-base) var(--ease-standard);
+  pointer-events: none;
+}
+
+.glass-bar::before {
+  --reach: -16px;
+  --fade: 40px;
+  background: color-mix(
+    in srgb,
+    var(--bar-ground, var(--bg)) var(--glass-bar),
+    transparent
+  );
+}
+
+.glass-bar::after {
+  --reach: -28px;
+  --fade: 28px;
+}
+
+.glass-bar[data-scrolled]::before,
+.glass-bar[data-scrolled]::after {
+  opacity: 1;
+}
+
+@supports (backdrop-filter: blur(1px)) and (content-visibility: auto) {
+  :where(.glass) {
+    backdrop-filter: var(--glass-filter);
+  }
+
+  .glass-bar::before {
+    backdrop-filter: var(--glass-filter-bar);
+  }
+
+  .glass-bar::after {
+    backdrop-filter: var(--glass-filter-edge);
+  }
+}
+
+@media (forced-colors: active) {
+  .glass {
+    outline: 1px solid CanvasText;
+  }
+}
