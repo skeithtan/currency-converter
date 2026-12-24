@@ -47,6 +47,28 @@ body {
   height: 100%;
 }
 
+/* iOS blurs the top of an installed app, and the header with it, unless there
+   is a fixed element along the top edge to take a color from. Then it fills the
+   status bar with that color instead. The element has to be as wide as the
+   screen, more than 10px tall and outside any backdrop-filter. This one goes in
+   a header and has its color, but paints nothing over its glass: the background
+   is clipped to text, and there is none. */
+.status-bar-ground {
+  position: fixed;
+  inset: 0 0 auto;
+  height: 12px;
+  background: var(--bar-ground, var(--bg));
+  background-clip: text;
+  pointer-events: none;
+}
+
+/* Here a sheet is inside a column, away from the status bar. */
+@media (min-width: 600px) and (min-height: 560px) {
+  .status-bar-ground {
+    background-color: var(--bg);
+  }
+}
+
 button,
 input {
   font: inherit;

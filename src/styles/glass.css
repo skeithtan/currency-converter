@@ -36,11 +36,14 @@
 .glass-bar::before {
   --reach: -16px;
   --fade: 40px;
-  background: color-mix(
-    in srgb,
-    var(--bar-ground, var(--bg)) var(--glass-bar),
-    transparent
-  );
+  /* Solid at the very top, where it meets a status bar in the same color. */
+  background:
+    linear-gradient(var(--bar-ground, var(--bg)), transparent 12px),
+    color-mix(
+      in srgb,
+      var(--bar-ground, var(--bg)) var(--glass-bar),
+      transparent
+    );
 }
 
 .glass-bar::after {

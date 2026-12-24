@@ -211,6 +211,7 @@ export function CurrencyPicker({
           className={`glass-bar ${styles.header}`}
           data-scrolled={isScrolled || undefined}
         >
+          <div className="status-bar-ground" aria-hidden="true" />
           <div className={styles.bar}>
             <h2 id={titleId} className={styles.title}>
               {isSheet ? "Currencies" : "Choose currencies"}
