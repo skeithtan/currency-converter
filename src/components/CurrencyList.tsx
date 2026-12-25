@@ -106,7 +106,6 @@ export function CurrencyList({
         className={`glass-bar ${styles.header}`}
         data-scrolled={isScrolled || undefined}
       >
-        <div className="status-bar-ground" aria-hidden="true" />
         <div className={styles.headerBar}>
           <h1 className={styles.title}>Currencies</h1>
           <button

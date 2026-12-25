@@ -143,7 +143,7 @@
 .results {
   flex: 1;
   min-height: 0;
-  scroll-padding-top: var(--bar-h);
+  scroll-padding-top: calc(var(--bar-h) + var(--bar-fade));
   padding: var(--bar-h) calc(var(--space-2) + var(--safe-r))
     calc(var(--space-5) + var(--safe-b)) calc(var(--space-2) + var(--safe-l));
   overflow-y: auto;

@@ -4,6 +4,7 @@ import styles from "./App.module.css";
 import { CurrencyList } from "./components/CurrencyList.tsx";
 import { CurrencyPicker } from "./components/CurrencyPicker.tsx";
 import { StaleRatesNotice } from "./components/StaleRatesNotice.tsx";
+import { StatusBarGround } from "./components/StatusBarGround.tsx";
 import { Toast, type ToastData } from "./components/Toast.tsx";
 import { useRates } from "./hooks/useRates.ts";
 import type { CurrencyRowData } from "./types/CurrencyRowData.ts";
@@ -39,6 +40,7 @@ export function App() {
     keyboardHandOff?: KeyboardHandOff;
   } | null>(null);
   const isPicking = picking !== null;
+  const [isCovered, setIsCovered] = useState(false);
   const [convertingCode, setConvertingCode] = useState<string | null>(null);
   const [toast, setToast] = useState<ToastData | null>(null);
   const [dismissedStaleFetchedAt, setDismissedStaleFetchedAt] = useState<
@@ -225,6 +227,7 @@ export function App() {
             selectedCodes={currencyRows.map((row) => row.code)}
             onDone={handlePickerDone}
             onCancel={closePicker}
+            onCoverChange={setIsCovered}
             opener={picking.opener}
             keyboardHandOff={picking.keyboardHandOff}
           />
@@ -241,6 +244,7 @@ export function App() {
           )}
         </div>
       </main>
+      <StatusBarGround isUnderSheet={isCovered} />
     </div>
   );
 }

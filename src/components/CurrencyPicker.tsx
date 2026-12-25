@@ -50,6 +50,7 @@ export function CurrencyPicker({
   selectedCodes,
   onDone,
   onCancel,
+  onCoverChange,
   opener,
   keyboardHandOff,
   arriving,
@@ -57,6 +58,7 @@ export function CurrencyPicker({
   const [query, setQuery] = useState("");
   const [selection, setSelection] = useState<string[]>(selectedCodes);
   const [isClosing, setIsClosing] = useState(false);
+  const [hasGrown, setHasGrown] = useState(false);
   // The header is part of the sheet until something is under it.
   const [isScrolled, setIsScrolled] = useState(false);
   const sheetRef = useRef<HTMLElement>(null);
@@ -94,6 +96,7 @@ export function CurrencyPicker({
         opener,
         sheet,
         contents.filter((element) => element !== null),
+        () => setHasGrown(true),
       );
     } else if (arriving) {
       sheet?.animate?.(pageFrames(), {
@@ -108,6 +111,14 @@ export function CurrencyPicker({
     if (!isSheet || isClosing || !sheetRef.current) return;
     return applySheetThemeColor(sheetRef.current);
   }, [isSheet, isClosing]);
+
+  // Not before it has grown, as its header is not at the top of the screen yet.
+  const covers = hasGrown && !isClosing;
+  useLayoutEffect(() => {
+    if (!covers) return;
+    onCoverChange?.(true);
+    return () => onCoverChange?.(false);
+  }, [covers, onCoverChange]);
 
   useCloseRequest(isSheet && !isClosing, cancel);
 
@@ -211,7 +222,6 @@ export function CurrencyPicker({
           className={`glass-bar ${styles.header}`}
           data-scrolled={isScrolled || undefined}
         >
-          <div className="status-bar-ground" aria-hidden="true" />
           <div className={styles.bar}>
             <h2 id={titleId} className={styles.title}>
               {isSheet ? "Currencies" : "Choose currencies"}
@@ -393,6 +403,8 @@ interface CurrencyPickerProps {
   selectedCodes: string[];
   onDone(codes: string[]): void;
   onCancel?(): void;
+  /** Whether a sheet covers the whole app, up to its top edge. */
+  onCoverChange?(covers: boolean): void;
   /** The button a sheet grows out of. */
   opener?: HTMLElement;
   /** Hands the keyboard that opening the picker opened to the search field. */

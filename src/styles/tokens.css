@@ -74,13 +74,14 @@
   --glass-bar: 100%;
   --glass-filter: none;
   --glass-filter-bar: none;
-  --glass-filter-edge: none;
   --glass-rim: 0 0 0 1px color-mix(in srgb, var(--fg) 8%, transparent);
 
   --radius-m: 18px;
   --radius-tile: 28px;
   --touch: 48px;
   --header-h: 72px;
+  /* How far below a header its glass has faded away (glass.css). */
+  --bar-fade: 24px;
   --safe-t: env(safe-area-inset-top, 0px);
   --safe-r: env(safe-area-inset-right, 0px);
   --safe-b: env(safe-area-inset-bottom, 0px);
@@ -128,10 +129,10 @@
     --glass: rgb(255 255 255 / 48%);
     --glass-accent: rgb(122 152 68 / 63%);
     --glass-tile: 62%;
-    --glass-bar: 50%;
+    /* A bar has its tint from its fade alone (glass.css). */
+    --glass-bar: 0%;
     --glass-filter: blur(12px) contrast(0.8) brightness(1.1) saturate(2);
-    --glass-filter-bar: blur(16px) contrast(0.8) brightness(1.1) saturate(2);
-    --glass-filter-edge: blur(3px);
+    --glass-filter-bar: blur(16px) saturate(1.3);
     --glass-rim:
       inset 0 0 0 1.5px rgb(255 255 255 / 20%), 0 0 0 1px rgb(44 50 38 / 10%);
   }
@@ -161,7 +162,6 @@
     --glass-bar: 100%;
     --glass-filter: none;
     --glass-filter-bar: none;
-    --glass-filter-edge: none;
     --glass-rim: 0 0 0 1px var(--border);
   }
 }

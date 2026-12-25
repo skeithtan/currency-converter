@@ -34,7 +34,7 @@
 .scroller {
   height: 100%;
   padding-top: var(--bar-h);
-  scroll-padding-top: var(--bar-h);
+  scroll-padding-top: calc(var(--bar-h) + var(--bar-fade));
   /* A tile being deleted leaves over the edge without making it scroll. */
   overflow: hidden auto;
   overscroll-behavior: contain;

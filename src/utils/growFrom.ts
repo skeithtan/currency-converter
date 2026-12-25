@@ -34,13 +34,22 @@ export function clipTo(origin: Box, surface: Box): string {
  * Grows `surface` out of the button that opened it, and folds it back in. It
  * is laid out once, where it will rest, and only clipped and faded, so a field
  * in it can take focus at once without iOS scrolling the page towards it.
+ * `onGrown` is called once it is there, unless it was folded before that.
  */
 export function growFrom(
   origin: Element,
   surface: HTMLElement,
   contents: readonly HTMLElement[],
+  onGrown?: () => void,
 ): { fold(): Promise<void> } {
+  let isFolding = false;
   let animations = start();
+  Promise.all(animations.map(({ finished }) => finished)).then(
+    () => {
+      if (!isFolding) onGrown?.();
+    },
+    () => {},
+  );
 
   function start(): Animation[] {
     if (!surface.animate) return [];
@@ -88,6 +97,7 @@ export function growFrom(
   return {
     /** Plays the same motion backwards, from wherever it is. */
     async fold() {
+      isFolding = true;
       if (animations.every(({ playState }) => playState === "finished")) {
         // The button may have moved since, if the screen was turned.
         for (const animation of animations) animation.cancel();

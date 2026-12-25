@@ -10,49 +10,43 @@
   box-shadow: var(--glass-rim);
 }
 
-/* A bar's glass is in the color of the page under it, and has no lower edge: it
-   thins out past the bar, and the blur with it, so what scrolls up softens
-   before it dissolves. Two layers behind the bar's content, as one blur cannot
-   change along its length: ::after, longer and barely blurred, then ::before.
-   They are only there while something is under them, so at the top the bar is
-   simply part of the page. */
-.glass-bar::before,
-.glass-bar::after {
+/* A bar's glass has no edges. At the top it is the color of the page under it,
+   which iOS also gives the status bar above. From there it thins out in one long
+   fade to nothing a little below the bar, over a blur that fades there too. Even
+   glass with short fades at its ends left a smear of tiles behind the title. The
+   fade ends soon after the bar, so the amounts in the first tile stay readable.
+   It is only there while something is under it, so at the top the bar is simply
+   part of the page. */
+.glass-bar::before {
+  --ground: var(--bar-ground, var(--bg));
   content: "";
   position: absolute;
   z-index: -1;
-  inset: 0 0 var(--reach);
+  inset: 0 0 calc(-1 * var(--bar-fade));
+  background:
+    linear-gradient(
+      var(--ground),
+      color-mix(in srgb, var(--ground) 97%, transparent) 15%,
+      color-mix(in srgb, var(--ground) 90%, transparent) 30%,
+      color-mix(in srgb, var(--ground) 78%, transparent) 45%,
+      color-mix(in srgb, var(--ground) 60%, transparent) 60%,
+      color-mix(in srgb, var(--ground) 36%, transparent) 75%,
+      color-mix(in srgb, var(--ground) 13%, transparent) 89%,
+      transparent
+    ),
+    color-mix(in srgb, var(--ground) var(--glass-bar), transparent);
   opacity: 0;
   mask-image: linear-gradient(
-    #000 calc(100% - var(--fade)),
-    rgb(0 0 0 / 74%) calc(100% - var(--fade) * 0.7),
-    rgb(0 0 0 / 26%) calc(100% - var(--fade) * 0.3),
+    #000 calc(100% - var(--bar-fade)),
+    rgb(0 0 0 / 74%) calc(100% - var(--bar-fade) * 0.75),
+    rgb(0 0 0 / 26%) calc(100% - var(--bar-fade) * 0.33),
     transparent
   );
   transition: opacity var(--dur-base) var(--ease-standard);
   pointer-events: none;
 }
 
-.glass-bar::before {
-  --reach: -16px;
-  --fade: 40px;
-  /* Solid at the very top, where it meets a status bar in the same color. */
-  background:
-    linear-gradient(var(--bar-ground, var(--bg)), transparent 12px),
-    color-mix(
-      in srgb,
-      var(--bar-ground, var(--bg)) var(--glass-bar),
-      transparent
-    );
-}
-
-.glass-bar::after {
-  --reach: -28px;
-  --fade: 28px;
-}
-
-.glass-bar[data-scrolled]::before,
-.glass-bar[data-scrolled]::after {
+.glass-bar[data-scrolled]::before {
   opacity: 1;
 }
 
@@ -64,9 +58,14 @@
   .glass-bar::before {
     backdrop-filter: var(--glass-filter-bar);
   }
+}
 
-  .glass-bar::after {
-    backdrop-filter: var(--glass-filter-edge);
+/* A clean edge where the glass is solid: no words half faded under the title. */
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more),
+  (forced-colors: active) {
+  .glass-bar::before {
+    bottom: 0;
+    mask-image: none;
   }
 }
 
